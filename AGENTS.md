@@ -84,6 +84,9 @@ podcasts and non-music audio on `music.youtube.com`. Plain JS, no framework.
 
 - `.github/workflows/release.yml` runs tests on PR/push and packages both
   artifacts on `v*` tags, then creates a GitHub release.
-- Initial store publishing is manual; build artifacts are in `dist/`.
+- Initial store publishing is manual; build artifacts are in `dist/`. Publishing
+  automation is deferred to a later phase.
+- The Firefox manifest declares no data collection
+  (`data_collection_permissions.required: ["none"]`).
 - Privacy: no analytics, cookies, remote code, or network exfiltration;
   filtering is local.

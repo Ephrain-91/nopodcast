@@ -80,11 +80,6 @@ regenerar el fixture, consulta `tests/fixtures/README.md`.
 3. Pulsa **Cargar complemento temporal** y selecciona
    `dist/firefox/manifest.json`.
 
-## Versión
-
-La versión vive en `package.json`. `scripts/build.mjs` la copia a los dos
-manifiestos; no hay que editar `version` a mano en `manifest.*.json`.
-
 ## Privacidad
 
 - No hay analítica, cookies, cuentas ni telemetría.
@@ -115,27 +110,12 @@ La política completa está en [PRIVACY.md](PRIVACY.md).
 - En una página directa de pódcast se ocultan sus elementos, pero la cabecera
   de la página puede seguir visible. No hay redirección ni aviso.
 
-## Publicación
-
-El ID de Gecko ya está fijado en `nopodcast@ephrain-91.github.io`
-(`src/manifest.firefox.json`). No lo cambies después de publicar: Firefox lo usa
-para reconocer las actualizaciones de la misma extensión. El manifiesto declara
-que no se recopilan datos
-(`data_collection_permissions.required: ["none"]`).
-
-Los paquetes generados son:
-
-- `dist/nopodcast-chrome.zip` para Chrome Web Store.
-- `dist/nopodcast-firefox.xpi` para Firefox Add-ons.
-
-La publicación inicial es manual. La automatización de la publicación queda
-para una fase posterior.
-
 ## Autoría y atribución
 
 Desarrollado por Brandon Uscuvilca con asistencia de IA, en particular del
-modelo DeepSeek V4.1 Flash 1017. El autor revisó, probó y valida el
-comportamiento de la extensión.
+modelo DeepSeek V4.1 Flash 1017. También se usó Kimi K3.1 Pro en menor medida,
+para los casos en que DeepSeek no ofreció una solución satisfactoria. El autor
+revisó, probó y valida el comportamiento de la extensión.
 
 ## Licencia
 
@@ -145,21 +125,3 @@ MIT. Consulta [LICENSE](LICENSE).
 
 Para reportar errores o proponer cambios, abre un issue en
 [GitHub](https://github.com/Ephrain-91/nopodcast/issues).
-
-## Verificación manual
-
-Con una sesión de YouTube Music, comprobar:
-
-- Los episodios y programas de pódcast desaparecen del inicio.
-- Las canciones, álbumes, artistas, mixes y listas musicales siguen visibles.
-- El chip **Pódcasts** y **Episodios para más tarde** no aparecen, y el resto
-  de chips musicales sigue visible.
-- Una tarjeta cuyo texto mencione “podcast” pero no traiga metadatos permanece
-  visible.
-- Una lista mixta conserva sus canciones y pierde solo los episodios.
-- Al navegar sin recargar (inicio → búsqueda → biblioteca) el filtrado sigue
-  funcionando.
-- Al hacer scroll y cargar más contenido, los nuevos elementos también se
-  filtran.
-- Al abrir una página directa de pódcast, sus episodios quedan ocultos.
-- Las transmisiones en vivo y los videos subidos por usuarios siguen visibles.
