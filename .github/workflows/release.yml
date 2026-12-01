@@ -45,4 +45,4 @@ jobs:
             dist/nopodcast-chrome.zip \
             dist/nopodcast-firefox.xpi \
             --title "NoPodcast ${GITHUB_REF_NAME}" \
-            --notes "Paquetes generados automáticamente."
+            --generate-notes
