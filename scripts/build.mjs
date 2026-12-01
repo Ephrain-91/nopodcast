@@ -19,7 +19,7 @@ const packageJson = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'
 const version = packageJson.version;
 
 if (!/^\d+(\.\d+){0,3}$/.test(version)) {
-  throw new Error(`Versión no válida en package.json: ${version}`);
+  throw new Error(`Invalid version in package.json: ${version}`);
 }
 
 function isObject(value) {
@@ -221,13 +221,13 @@ await rm(distDir, { recursive: true, force: true });
 const chromeDir = await buildBrowser('chrome', chromeManifest);
 const firefoxDir = await buildBrowser('firefox', firefoxManifest);
 
-console.log(`Versión ${version}`);
+console.log(`Version ${version}`);
 console.log(`Chrome:  ${relative(root, chromeDir)}`);
 console.log(`Firefox: ${relative(root, firefoxDir)}`);
 
 if (process.argv.includes('--package')) {
   const chromeZip = await packageBrowser('chrome', 'zip');
   const firefoxXpi = await packageBrowser('firefox', 'xpi');
-  console.log(`Paquete Chrome:  ${relative(root, chromeZip)}`);
-  console.log(`Paquete Firefox: ${relative(root, firefoxXpi)}`);
+  console.log(`Chrome package:  ${relative(root, chromeZip)}`);
+  console.log(`Firefox package: ${relative(root, firefoxXpi)}`);
 }

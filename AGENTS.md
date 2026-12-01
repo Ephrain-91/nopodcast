@@ -36,6 +36,15 @@ podcasts and non-music audio on `music.youtube.com`. Plain JS, no framework.
 - `scripts/build.mjs` — merges `manifest.base.json` with the browser manifest,
   injects the `package.json` version, copies files, writes ZIP/XPI.
 
+## Conventions
+
+- Source code and comments are written in English, including log and error
+  messages.
+- User-facing docs (`README.md`, `PRIVACY.md`, `tests/fixtures/README.md`) and
+  commit messages stay in Spanish.
+- Test descriptions and test data may stay in Spanish when they check that the
+  classifier is language-independent.
+
 ## Non-obvious constraints
 
 - **Firefox globals**: in isolated content scripts `window` is the page window

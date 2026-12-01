@@ -17,7 +17,7 @@
     (typeof window !== 'undefined' && window.NoPodcastClassifier);
 
   if (!Classifier) {
-    console.warn('[NoPodcast] No se encontró el clasificador');
+    console.warn('[NoPodcast] Classifier not found');
     return;
   }
 

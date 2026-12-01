@@ -28,8 +28,9 @@
     'MUSIC_VIDEO_TYPE_ATV',
   ]);
 
-  // "Episodios para más tarde" is the auto-generated playlist SE. It is not a
-  // music playlist even though its page type is MUSIC_PAGE_TYPE_PLAYLIST.
+  // "Episodios para más tarde" ("Episodes for later") is the auto-generated
+  // playlist SE. It is not a music playlist even though its page type is
+  // MUSIC_PAGE_TYPE_PLAYLIST.
   var KNOWN_NON_MUSIC_PLAYLIST_IDS = ['SE'];
 
   function createIndex() {

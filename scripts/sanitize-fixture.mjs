@@ -1,22 +1,20 @@
 #!/usr/bin/env node
 /*
- * Convierte una captura personal de la portada de YouTube Music en un fixture
- * de pruebas anonimizado.
+ * Turns a personal YouTube Music home capture into an anonymized test fixture.
  *
- * Uso:
- *   node scripts/sanitize-fixture.mjs [entrada] [salida]
+ * Usage:
+ *   node scripts/sanitize-fixture.mjs [input] [output]
  *
- * Por defecto lee `youtubeMusicStartpage.html` de la raíz y escribe
- * `tests/fixtures/ytmusic-home.html`. El archivo de entrada no se sube al
- * repositorio: se conserva solo en local.
+ * By default it reads `youtubeMusicStartpage.html` from the repository root and
+ * writes `tests/fixtures/ytmusic-home.html`. The input file is not committed:
+ * it is kept locally only.
  *
- * La limpieza:
- *   - Sustituye identificadores de cuenta y de sesión.
- *   - Remapea los IDs de todos los elementos de las estanterías a IDs
- *     sintéticos.
- *   - Sustituye títulos, artistas, canales y miniaturas de esos elementos por
- *     textos genéricos, conservando la estructura y los metadatos que usa el
- *     clasificador.
+ * The cleanup:
+ *   - Replaces account and session identifiers.
+ *   - Remaps the IDs of every shelf item to synthetic IDs.
+ *   - Replaces titles, artists, channels and thumbnails of those items with
+ *     generic text, preserving the structure and metadata used by the
+ *     classifier.
  */
 
 import { createHash } from 'node:crypto';
@@ -44,9 +42,9 @@ const TITLE_LABELS = {
   song: 'Canción de ejemplo',
 };
 
-// Títulos que en realidad son etiquetas genéricas de la interfaz. No se
-// sustituyen porque aparecen dentro de textos como "Canción añadida a la
-// cola" o "Álbum".
+// Titles that are actually generic interface labels. They are not replaced
+// because they appear inside text such as "Canción añadida a la cola" or
+// "Álbum".
 const GENERIC_TITLES = new Set([
   'album',
   'albumes',
@@ -292,9 +290,9 @@ function collectItem(item, index, maps) {
     }
   }
 
-  // Etiquetas compuestas del tipo "Reproducir <título>" o "Ir al canal
-  // <artista>". Se sustituye la cadena completa para no reemplazar trozos de
-  // títulos con nombres de artistas.
+  // Compound labels such as "Reproducir <título>" or "Ir al canal <artista>".
+  // The whole string is replaced so that pieces of titles are not swapped with
+  // artist names.
   const sensitive = [...titleTexts, ...subtitleTexts].filter((text) =>
     maps.text.has(text)
   );
@@ -327,7 +325,7 @@ function collectItem(item, index, maps) {
       } else if (id.startsWith('UC') && id.length === 24) {
         maps.channel.add(id);
       } else if (id.startsWith('FEmusic_')) {
-        // Identificador de la interfaz, no de contenido.
+        // Interface identifier, not a content one.
       } else if (id.startsWith('VL') && id.length > 2) {
         maps.playlist.add(id.slice(2));
       } else if (id.startsWith('MP') && id.length >= 8) {
@@ -371,9 +369,8 @@ function buildMaps(initialData) {
   };
   const items = [];
 
-  // Anonimiza todos los elementos, no solo los de las estanterías de
-  // historial: así el fixture no depende de títulos de estantería ni del
-  // idioma de la captura.
+  // Anonymizes every item, not only those in the history shelves: this way the
+  // fixture does not depend on shelf titles or on the capture language.
   walk(initialData, (node) => {
     if (isItemRenderer(node)) items.push(node);
   });
@@ -435,7 +432,7 @@ function rebuildInitialDataScript(html, initialData) {
     /<script\b[^>]*>([\s\S]*?initialData\.push[\s\S]*?)<\/script>/
   );
   if (!scriptMatch) {
-    throw new Error('No se encontró el script con initialData.push');
+    throw new Error('Could not find the initialData.push script');
   }
 
   const paths = [];
@@ -564,7 +561,7 @@ function scrubAccount(html) {
       html = replaceAll(html, escapeHtml(avatarUrl), PLACEHOLDER_AVATAR);
     }
   } else {
-    console.warn('Aviso: no se encontró la URL del avatar de la cuenta.');
+    console.warn('Warning: could not find the account avatar URL.');
   }
 
   return html;
@@ -591,13 +588,13 @@ function verify(html, idMap, textMap, accountValues) {
   const problems = [];
 
   for (const [original] of idMap) {
-    if (html.includes(original)) problems.push(`ID original presente: ${original}`);
+    if (html.includes(original)) problems.push(`Original ID present: ${original}`);
   }
   for (const [original] of textMap) {
-    if (html.includes(original)) problems.push(`Texto original presente: ${original}`);
+    if (html.includes(original)) problems.push(`Original text present: ${original}`);
   }
   for (const value of accountValues) {
-    if (html.includes(value)) problems.push(`Dato de cuenta presente: ${value}`);
+    if (html.includes(value)) problems.push(`Account value present: ${value}`);
   }
 
   const outputData = Classifier.extractInitialDataFromHtml(html);
@@ -609,7 +606,7 @@ function verify(html, idMap, textMap, accountValues) {
   });
 
   for (const [original] of idMap) {
-    if (strings.has(original)) problems.push(`ID original en initialData: ${original}`);
+    if (strings.has(original)) problems.push(`Original ID in initialData: ${original}`);
   }
 
   return { problems, outputData };
@@ -619,7 +616,7 @@ function main() {
   const html = readFileSync(inputPath, 'utf8');
   const initialData = Classifier.extractInitialDataFromHtml(html);
   if (!initialData.length) {
-    throw new Error('No se encontró YTMUSIC_INITIAL_DATA en la captura.');
+    throw new Error('Could not find YTMUSIC_INITIAL_DATA in the capture.');
   }
 
   const { idMap, textMap, urlMap, itemCount } = buildMaps(initialData);
@@ -641,7 +638,7 @@ function main() {
 
   const { problems } = verify(output, idMap, textMap, accountValues);
   if (problems.length) {
-    console.error('La verificación falló:');
+    console.error('Verification failed:');
     for (const problem of problems.slice(0, 20)) console.error('  - ' + problem);
     process.exitCode = 1;
   }
@@ -650,11 +647,11 @@ function main() {
   writeFileSync(outputPath, output);
 
   console.log(`Fixture: ${outputPath}`);
-  console.log(`Elementos anonimizados: ${itemCount}`);
-  console.log(`IDs remapeados: ${idMap.size} (videos, listas, canales y browse)`);
-  console.log(`Textos sustituidos: ${textMap.size}`);
-  console.log(`Miniaturas sustituidas: ${urlMap.size}`);
-  console.log(`Tamaño: ${html.length} -> ${output.length} bytes`);
+  console.log(`Anonymized items: ${itemCount}`);
+  console.log(`Remapped IDs: ${idMap.size} (videos, playlists, channels and browse)`);
+  console.log(`Replaced texts: ${textMap.size}`);
+  console.log(`Replaced thumbnails: ${urlMap.size}`);
+  console.log(`Size: ${html.length} -> ${output.length} bytes`);
   if (process.env.SHOW_ID_MAP) {
     for (const [original, synthetic] of idMap) {
       console.log(`${original} -> ${synthetic}`);
