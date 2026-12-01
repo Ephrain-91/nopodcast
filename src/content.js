@@ -240,7 +240,7 @@
       hide(element, 'podcast-chip');
     }
 
-    if (element.matches(GUIDE_SELECTOR) && Classifier.isEpisodesForLaterText(getGuideTitle(element))) {
+    if (element.matches(GUIDE_SELECTOR) && Classifier.isEpisodesForLaterText(index, getGuideTitle(element))) {
       hide(element, 'episodes-for-later');
     }
 
@@ -258,7 +258,7 @@
 
     var guides = element.querySelectorAll(GUIDE_SELECTOR);
     for (var k = 0; k < guides.length; k += 1) {
-      if (Classifier.isEpisodesForLaterText(getGuideTitle(guides[k]))) {
+      if (Classifier.isEpisodesForLaterText(index, getGuideTitle(guides[k]))) {
         hide(guides[k], 'episodes-for-later');
       }
     }
@@ -274,7 +274,7 @@
     }
 
     var closestGuide = element.closest(GUIDE_SELECTOR);
-    if (closestGuide && Classifier.isEpisodesForLaterText(getGuideTitle(closestGuide))) {
+    if (closestGuide && Classifier.isEpisodesForLaterText(index, getGuideTitle(closestGuide))) {
       hide(closestGuide, 'episodes-for-later');
     }
 
@@ -324,7 +324,7 @@
 
     var guides = document.querySelectorAll(GUIDE_SELECTOR);
     for (var k = 0; k < guides.length; k += 1) {
-      if (Classifier.isEpisodesForLaterText(getGuideTitle(guides[k]))) {
+      if (Classifier.isEpisodesForLaterText(index, getGuideTitle(guides[k]))) {
         hide(guides[k], 'episodes-for-later');
       }
     }

@@ -101,12 +101,63 @@ test('clasifica enlaces del DOM', () => {
 });
 
 test('reconoce el chip y la entrada de episodios para más tarde', () => {
+  assert.equal(Classifier.isPodcastChipText('Pódcast'), true);
   assert.equal(Classifier.isPodcastChipText('Pódcasts'), true);
+  assert.equal(Classifier.isPodcastChipText('Podcast'), true);
   assert.equal(Classifier.isPodcastChipText('Podcasts'), true);
   assert.equal(Classifier.isPodcastChipText('Podcast y música'), false);
-  assert.equal(Classifier.isEpisodesForLaterText('Episodios para más tarde'), true);
-  assert.equal(Classifier.isEpisodesForLaterText('Episodios para más tarde '), true);
-  assert.equal(Classifier.isEpisodesForLaterText('Episodios guardados'), false);
+  assert.equal(Classifier.isEpisodesForLaterText(index, 'Episodios para más tarde'), true);
+  assert.equal(Classifier.isEpisodesForLaterText(index, 'Episodios para más tarde '), true);
+  assert.equal(Classifier.isEpisodesForLaterText(index, 'Episodios guardados'), false);
+});
+
+test('reconoce la entrada de episodios por su endpoint en cualquier idioma', () => {
+  const guide = {
+    items: [
+      {
+        guideSectionRenderer: {
+          items: [
+            {
+              guideEntryRenderer: {
+                navigationEndpoint: { browseEndpoint: { browseId: 'VLSE' } },
+                formattedTitle: { runs: [{ text: 'Escuchar más tarde' }] },
+              },
+            },
+            {
+              guideEntryRenderer: {
+                entryData: { guideEntryData: { guideEntryId: 'SE' } },
+                formattedTitle: { runs: [{ text: 'Escuchar después' }] },
+              },
+            },
+            {
+              guideEntryRenderer: {
+                navigationEndpoint: {
+                  browseEndpoint: { browseId: 'FEmusic_home' },
+                },
+                formattedTitle: { runs: [{ text: 'Inicio' }] },
+              },
+            },
+          ],
+        },
+      },
+    ],
+  };
+
+  const guideIndex = Classifier.buildIndex(guide);
+  assert.equal(
+    Classifier.isEpisodesForLaterText(guideIndex, 'Escuchar más tarde'),
+    true
+  );
+  assert.equal(
+    Classifier.isEpisodesForLaterText(guideIndex, 'Escuchar después'),
+    true
+  );
+  assert.equal(Classifier.isEpisodesForLaterText(guideIndex, 'Inicio'), false);
+  // El respaldo hardcodeado sigue funcionando si falta el dato de la guía.
+  assert.equal(
+    Classifier.isEpisodesForLaterText(guideIndex, 'Episodios para más tarde'),
+    true
+  );
 });
 
 test('no oculta por palabras en el título', () => {

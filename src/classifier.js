@@ -66,6 +66,9 @@
       allowedPlaylistIds: new Set(),
       // Known non-music playlists that do not carry a podcast page type.
       nonMusicPlaylistIds: new Set(KNOWN_NON_MUSIC_PLAYLIST_IDS),
+      // Localized titles of the "Episodes for later" guide entry, read from
+      // the page data so the rule does not depend on hardcoded translations.
+      episodesForLaterLabels: new Set(),
     };
   }
 
@@ -130,6 +133,33 @@
       if (typeof browseId === 'string') {
         if (browseId.indexOf('MPSP') === 0) addPodcastShow(index, browseId);
         if (browseId.indexOf('MPED') === 0) addNonMusicTrack(index, browseId);
+      }
+    }
+
+    // The guide entry links to the auto-generated playlist "SE" (browseId
+    // "VLSE"). Its title is localized, so take it from the page data instead
+    // of hardcoding every translation.
+    var guideEntry = value.guideEntryRenderer;
+    if (guideEntry && guideEntry.formattedTitle && guideEntry.formattedTitle.runs) {
+      var guideEndpoint =
+        guideEntry.navigationEndpoint && guideEntry.navigationEndpoint.browseEndpoint;
+      var guideBrowseId = guideEndpoint && guideEndpoint.browseId;
+      var guideEntryId =
+        guideEntry.entryData &&
+        guideEntry.entryData.guideEntryData &&
+        guideEntry.entryData.guideEntryData.guideEntryId;
+
+      if (guideEntryId === 'SE' || guideBrowseId === 'VLSE' || guideBrowseId === 'SE') {
+        addId(
+          index.episodesForLaterLabels,
+          normalizeText(
+            guideEntry.formattedTitle.runs
+              .map(function (run) {
+                return run.text;
+              })
+              .join('')
+          )
+        );
       }
     }
 
@@ -296,13 +326,25 @@
     return EPISODE_LABELS.has(firstPart);
   }
 
+  // The podcast chip has no stable endpoint in the DOM: every chip uses
+  // FEmusic_home and the chip's <a> carries no href or params. This visible
+  // label is the only signal. It is deliberately exact and fails open: a
+  // translated label leaves the chip visible instead of hiding a music chip.
   function isPodcastChipText(text) {
     var normalized = normalizeText(text);
     return normalized === 'podcast' || normalized === 'podcasts';
   }
 
-  function isEpisodesForLaterText(text) {
-    return EPISODES_FOR_LATER_LABELS.has(normalizeText(text));
+  function isEpisodesForLaterText(index, text) {
+    var normalized = normalizeText(text);
+    if (
+      index &&
+      index.episodesForLaterLabels &&
+      index.episodesForLaterLabels.has(normalized)
+    ) {
+      return true;
+    }
+    return EPISODES_FOR_LATER_LABELS.has(normalized);
   }
 
   function decodeJsString(raw) {

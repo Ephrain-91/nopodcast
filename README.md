@@ -14,7 +14,8 @@ no recopila ni envía datos. Requiere Chrome/Chromium 111 o superior, o Firefox
 - Oculta tarjetas de pódcasts y episodios en toda la interfaz: inicio, búsqueda,
   biblioteca, listas, colas y páginas de detalle.
 - Oculta el chip **Pódcasts** de la parte superior.
-- Oculta la entrada **Episodios para más tarde** del menú lateral.
+- Oculta la entrada **Episodios para más tarde** del menú lateral; se reconoce
+  por su identificador de la lista automática, no por el texto.
 - En listas mixtas conserva los elementos musicales y elimina solo los
   episodios o pistas no musicales.
 - Oculta una estantería cuando todos sus elementos han sido ocultados.
@@ -105,6 +106,8 @@ La política completa está en [PRIVACY.md](PRIVACY.md).
   ocultarse. La regla de etiquetas es deliberadamente conservadora.
 - Una estantería de programas o pódcasts cuyos elementos no traigan metadatos
   puede quedar visible. No se oculta por el título de la estantería.
+- El chip **Pódcasts** se reconoce por su etiqueta visible. Si YouTube la
+  traduce a otro idioma, el chip puede quedar visible.
 - En una página directa de pódcast se ocultan sus elementos, pero la cabecera
   de la página puede seguir visible. No hay redirección ni aviso.
 

@@ -52,6 +52,11 @@ podcasts and non-music audio on `music.youtube.com`. Plain JS, no framework.
   browse IDs, `MUSIC_PAGE_TYPE_*` and `MUSIC_VIDEO_TYPE_*`. Preserve `OMV`,
   `UGC`, `ATV`. Visible labels are only fallback; never hide a song because its
   title contains "podcast"/"entrevista".
+- **UI-label rules**: the "Episodes for later" guide entry is identified by its
+  `VLSE`/`SE` endpoint and its title is read from the page data; the hardcoded
+  labels are only a fallback. The podcast chip is the one remaining exact-label
+  rule: its DOM node exposes no endpoint, so a translated label leaves the chip
+  visible.
 - **Shelf rules**: a shelf is hidden only when all its items are hidden; there
   is no title-based shelf rule. Hide `ytmusic-carousel-shelf-renderer`, not the
   parent `ytmusic-section-list-renderer` (it contains all shelves).
