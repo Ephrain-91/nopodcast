@@ -1,0 +1,25 @@
+/*
+ * Early rules. They hide the most obvious podcast cards before the initial
+ * data has been parsed, which reduces the flash of non-music content.
+ * content.js adds the dynamic rules for the IDs found in YTMUSIC_INITIAL_DATA.
+ */
+:is(
+  ytmusic-two-row-item-renderer,
+  ytmusic-responsive-list-item-renderer,
+  ytmusic-multi-row-list-item-renderer,
+  ytmusic-playlist-panel-video-renderer,
+  ytmusic-player-queue-item
+):has(a[href^="podcast/"]),
+:is(
+  ytmusic-two-row-item-renderer,
+  ytmusic-responsive-list-item-renderer,
+  ytmusic-multi-row-list-item-renderer,
+  ytmusic-playlist-panel-video-renderer,
+  ytmusic-player-queue-item
+):has(a[href*="/podcast/"]) {
+  display: none !important;
+}
+
+.nopodcast-hidden {
+  display: none !important;
+}

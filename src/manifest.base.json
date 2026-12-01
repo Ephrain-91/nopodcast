@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "NoPodcast",
+  "short_name": "NoPodcast",
+  "description": "Oculta pódcasts, episodios y audio no musical en YouTube Music.",
+  "version": "0.0.0",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://music.youtube.com/*"],
+      "css": ["styles.css"],
+      "js": ["classifier.js", "content.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://music.youtube.com/*"],
+      "js": ["page.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+# El fixture es HTML capturado; no debe dominar las estadísticas del repo.
+tests/fixtures/*.html linguist-vendored
