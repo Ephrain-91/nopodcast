@@ -12,8 +12,8 @@
  *
  * La limpieza:
  *   - Sustituye identificadores de cuenta y de sesión.
- *   - Remapea los IDs de los elementos de las estanterías de historial
- *     ("Vuelve a escucharlo" y "Sigue escuchando") a IDs sintéticos.
+ *   - Remapea los IDs de todos los elementos de las estanterías a IDs
+ *     sintéticos.
  *   - Sustituye títulos, artistas, canales y miniaturas de esos elementos por
  *     textos genéricos, conservando la estructura y los metadatos que usa el
  *     clasificador.
@@ -32,7 +32,6 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const inputPath = resolve(root, process.argv[2] || 'youtubeMusicStartpage.html');
 const outputPath = resolve(root, process.argv[3] || 'tests/fixtures/ytmusic-home.html');
 
-const HISTORY_SHELVES = new Set(['Vuelve a escucharlo', 'Sigue escuchando']);
 const PLACEHOLDER_AVATAR = 'https://example.com/avatar.png';
 const PLACEHOLDER_THUMB_PREFIX = 'https://example.com/thumb/';
 
@@ -171,16 +170,6 @@ function walk(value, visit) {
     return;
   }
   for (const key of Object.keys(value)) walk(value[key], visit);
-}
-
-function shelfTitle(shelf) {
-  try {
-    return shelf.header.musicCarouselShelfBasicHeaderRenderer.title.runs
-      .map((run) => run.text)
-      .join('');
-  } catch (error) {
-    return null;
-  }
 }
 
 function collectRuns(node, out) {
@@ -352,6 +341,16 @@ function collectItem(item, index, maps) {
   });
 }
 
+const ITEM_RENDERERS = [
+  'musicTwoRowItemRenderer',
+  'musicMultiRowListItemRenderer',
+  'musicResponsiveListItemRenderer',
+];
+
+function isItemRenderer(node) {
+  return ITEM_RENDERERS.some((key) => node[key]);
+}
+
 function buildMaps(initialData) {
   const maps = {
     text: new Map(),
@@ -361,22 +360,19 @@ function buildMaps(initialData) {
     browse: new Set(),
     urls: new Set(),
   };
-  const shelves = [];
+  const items = [];
 
+  // Anonimiza todos los elementos, no solo los de las estanterías de
+  // historial: así el fixture no depende de títulos de estantería ni del
+  // idioma de la captura.
   walk(initialData, (node) => {
-    if (!node.musicCarouselShelfRenderer) return;
-    if (HISTORY_SHELVES.has(shelfTitle(node.musicCarouselShelfRenderer))) {
-      shelves.push(node.musicCarouselShelfRenderer);
-    }
+    if (isItemRenderer(node)) items.push(node);
   });
 
   let index = 0;
-  for (const shelf of shelves) {
-    for (const item of shelf.contents || []) {
-      if (!item || typeof item !== 'object') continue;
-      index += 1;
-      collectItem(item, index, maps);
-    }
+  for (const item of items) {
+    index += 1;
+    collectItem(item, index, maps);
   }
 
   const idMap = new Map();
@@ -645,7 +641,7 @@ function main() {
   writeFileSync(outputPath, output);
 
   console.log(`Fixture: ${outputPath}`);
-  console.log(`Elementos del historial anonimizados: ${itemCount}`);
+  console.log(`Elementos anonimizados: ${itemCount}`);
   console.log(`IDs remapeados: ${idMap.size} (videos, listas, canales y browse)`);
   console.log(`Textos sustituidos: ${textMap.size}`);
   console.log(`Miniaturas sustituidas: ${urlMap.size}`);

@@ -17,12 +17,13 @@ El fixture se generó con `node scripts/sanitize-fixture.mjs`. El script:
 
 - Sustituye `visitorData`, `DATASYNC_ID`, `XSRF_TOKEN` y la foto de perfil por
   valores ficticios.
-- Remapea los IDs de vídeo, playlist, canal y browse de los elementos de
-  **Vuelve a escucharlo** y **Sigue escuchando** a IDs sintéticos.
+- Remapea los IDs de vídeo, playlist, canal y browse de todos los elementos de
+  las estanterías a IDs sintéticos.
 - Sustituye títulos, artistas, canales y miniaturas de esos elementos por
   textos genéricos, conservando los metadatos (`pageType`, `musicVideoType`,
   enlaces `podcast/`) que necesita el clasificador.
-- Mantiene intactas las estanterías públicas, como **De la comunidad**.
+- No conserva títulos ni IDs reales de las tarjetas; solo la estructura y los
+  metadatos.
 
 No contiene datos de la cuenta, historial de búsquedas ni nombres de usuario.
 Los IDs sintéticos son deterministas: si se vuelve a ejecutar el script sobre
