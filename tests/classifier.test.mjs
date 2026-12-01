@@ -107,8 +107,6 @@ test('reconoce el chip y la entrada de episodios para más tarde', () => {
   assert.equal(Classifier.isEpisodesForLaterText('Episodios para más tarde'), true);
   assert.equal(Classifier.isEpisodesForLaterText('Episodios para más tarde '), true);
   assert.equal(Classifier.isEpisodesForLaterText('Episodios guardados'), false);
-  assert.equal(Classifier.isNonMusicShelfTitle('Programas para ti'), true);
-  assert.equal(Classifier.isNonMusicShelfTitle('Álbumes para ti'), false);
 });
 
 test('no oculta por palabras en el título', () => {
@@ -116,6 +114,86 @@ test('no oculta por palabras en el título', () => {
   assert.equal(Classifier.isPodcastLabel('Entrevista con un artista'), false);
   assert.equal(Classifier.isEpisodeLabel('Episodio especial de mi canción'), false);
   assert.equal(Classifier.isEpisodeLabel('Episodio'), true);
+});
+
+test('oculta programas por metadatos y no por el título de la estantería', () => {
+  const shelf = {
+    contents: {
+      musicCarouselShelfRenderer: {
+        header: {
+          musicCarouselShelfBasicHeaderRenderer: {
+            title: { runs: [{ text: 'Programas para ti' }] },
+          },
+        },
+        contents: [
+          {
+            musicTwoRowItemRenderer: {
+              navigationEndpoint: {
+                browseEndpoint: {
+                  browseId: 'MPSPPLprogramaUno123456',
+                  browseEndpointContextSupportedConfigs: {
+                    browseEndpointContextMusicConfig: {
+                      pageType: 'MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          {
+            musicTwoRowItemRenderer: {
+              navigationEndpoint: {
+                browseEndpoint: {
+                  browseId: 'MPSPPLprogramaDos123456',
+                  browseEndpointContextSupportedConfigs: {
+                    browseEndpointContextMusicConfig: {
+                      pageType: 'MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          {
+            musicTwoRowItemRenderer: {
+              navigationEndpoint: {
+                browseEndpoint: {
+                  browseId: 'MPREalbumMusical123456',
+                  browseEndpointContextSupportedConfigs: {
+                    browseEndpointContextMusicConfig: {
+                      pageType: 'MUSIC_PAGE_TYPE_ALBUM',
+                    },
+                  },
+                },
+              },
+            },
+          },
+        ],
+      },
+    },
+  };
+
+  const shelfIndex = Classifier.buildIndex(shelf);
+  assert.equal(
+    Classifier.isNonMusicPlaylist(shelfIndex, 'PLprogramaUno123456'),
+    true
+  );
+  assert.equal(
+    Classifier.isNonMusicPlaylist(shelfIndex, 'PLprogramaDos123456'),
+    true
+  );
+  assert.equal(
+    Classifier.classifyHref(
+      shelfIndex,
+      'playlist?list=PLprogramaUno123456'
+    ).action,
+    'hide'
+  );
+  assert.notEqual(
+    Classifier.classifyHref(shelfIndex, 'browse/MPREalbumMusical123456').action,
+    'hide'
+  );
+  assert.equal(Classifier.isNonMusicShelfTitle, undefined);
 });
 
 test('fusiona datos dinámicos nuevos', () => {

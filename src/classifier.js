@@ -52,16 +52,6 @@
     'episodios para mais tarde',
   ]);
 
-  // Shelves that YouTube Music uses for shows/podcasts. This is a targeted
-  // fallback for shelves whose items do not carry page-type metadata in the
-  // initial payload.
-  var NON_MUSIC_SHELF_TITLES = new Set([
-    'programas para ti',
-    'programas para voce',
-    'shows for you',
-    'podcasts for you',
-  ]);
-
   function createIndex() {
     return {
       // Video IDs (or MPED... browse IDs) that are non-music audio tracks.
@@ -315,10 +305,6 @@
     return EPISODES_FOR_LATER_LABELS.has(normalizeText(text));
   }
 
-  function isNonMusicShelfTitle(text) {
-    return NON_MUSIC_SHELF_TITLES.has(normalizeText(text));
-  }
-
   function decodeJsString(raw) {
     return raw.replace(/\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)/g, function (match, escape) {
       if (escape.charAt(0) === 'x') {
@@ -415,7 +401,6 @@
     isEpisodeLabel: isEpisodeLabel,
     isPodcastChipText: isPodcastChipText,
     isEpisodesForLaterText: isEpisodesForLaterText,
-    isNonMusicShelfTitle: isNonMusicShelfTitle,
     extractInitialDataFromScriptText: extractInitialDataFromScriptText,
     extractInitialDataFromHtml: extractInitialDataFromHtml,
     getEarlyCssIds: getEarlyCssIds,

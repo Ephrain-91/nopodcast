@@ -18,8 +18,6 @@ no recopila ni envía datos. Requiere Chrome/Chromium 111 o superior, o Firefox
 - En listas mixtas conserva los elementos musicales y elimina solo los
   episodios o pistas no musicales.
 - Oculta una estantería cuando todos sus elementos han sido ocultados.
-- Oculta la estantería **Programas para ti**, que YouTube Music usa para
-  programas y pódcasts aunque sus elementos no siempre traigan metadatos.
 - Procesa contenido dinámico: navegación interna, continuaciones y resultados
   que se cargan después.
 
@@ -105,8 +103,8 @@ La política completa está en [PRIVACY.md](PRIVACY.md).
   esta primera versión; el criterio se revisará después de las pruebas.
 - Una entrevista sin metadatos de pódcast y sin etiqueta visible podría no
   ocultarse. La regla de etiquetas es deliberadamente conservadora.
-- **Programas para ti** se reconoce por su título. Si YouTube Music reutiliza
-  ese título para una estantería musical, habrá que retirar esa regla.
+- Una estantería de programas o pódcasts cuyos elementos no traigan metadatos
+  puede quedar visible. No se oculta por el título de la estantería.
 - En una página directa de pódcast se ocultan sus elementos, pero la cabecera
   de la página puede seguir visible. No hay redirección ni aviso.
 

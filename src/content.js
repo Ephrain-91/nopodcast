@@ -115,14 +115,6 @@
     return title ? getText(title) : getText(entry);
   }
 
-  function getShelfTitle(shelf) {
-    var header = shelf.querySelector(
-      'ytmusic-carousel-shelf-basic-header-renderer,.header'
-    );
-    var title = header ? header.querySelector('.title') : null;
-    return title ? getText(title) : '';
-  }
-
   function classifyCard(card) {
     if (!card || !isLeafCard(card)) return;
 
@@ -191,11 +183,6 @@
   }
 
   function pruneShelf(shelf) {
-    if (Classifier.isNonMusicShelfTitle(getShelfTitle(shelf))) {
-      hide(shelf, 'non-music-shelf');
-      return;
-    }
-
     var items = Array.prototype.filter.call(
       shelf.querySelectorAll(CARD_SELECTOR),
       function (item) {
@@ -203,10 +190,7 @@
       }
     );
 
-    if (items.length === 0) {
-      if (shelf.getAttribute(HIDDEN_ATTR) === 'non-music-shelf') unhide(shelf);
-      return;
-    }
+    if (items.length === 0) return;
 
     var hasVisibleItem = items.some(function (item) {
       return !isHidden(item);

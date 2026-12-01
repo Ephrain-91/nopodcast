@@ -52,10 +52,9 @@ podcasts and non-music audio on `music.youtube.com`. Plain JS, no framework.
   browse IDs, `MUSIC_PAGE_TYPE_*` and `MUSIC_VIDEO_TYPE_*`. Preserve `OMV`,
   `UGC`, `ATV`. Visible labels are only fallback; never hide a song because its
   title contains "podcast"/"entrevista".
-- **Shelf rules**: `Programas para ti` is hidden by its exact normalized title
-  because its cards often lack metadata; `Sigue escuchando` hides only when all
-  its items are hidden. Hide `ytmusic-carousel-shelf-renderer`, not the parent
-  `ytmusic-section-list-renderer` (it contains all shelves).
+- **Shelf rules**: a shelf is hidden only when all its items are hidden; there
+  is no title-based shelf rule. Hide `ytmusic-carousel-shelf-renderer`, not the
+  parent `ytmusic-section-list-renderer` (it contains all shelves).
 - **Dynamic data has two paths**: the `page.js` fetch/event bridge and
   `content.js` parsing the initial-data `<script>` as fallback. Keep both.
 - **Firefox reload order**: after `npm run build` and reloading the temporary
