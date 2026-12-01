@@ -3,14 +3,32 @@
  *
  * Runs in the page's MAIN world (see manifest.json). It reads the JSON data
  * that YouTube Music already has in memory and forwards it to content.js as a
- * string event. It does not modify the page's data or its UI.
+ * string event. It also reads component renderer data (chips and guide entries)
+ * and marks the non-music ones with an attribute that content.js can see. It
+ * never changes the page's data or visible UI.
  */
 (function () {
   'use strict';
 
+  // classifier.js is loaded before this script in the MAIN world (see the
+  // manifest). It provides the DOM-free component classifiers used here.
+  var Classifier =
+    (typeof globalThis !== 'undefined' && globalThis.NoPodcastClassifier) ||
+    (typeof window !== 'undefined' && window.NoPodcastClassifier);
+
   var DATA_EVENT = 'nopodcast:data';
   var REQUEST_EVENT = 'nopodcast:request';
+  var INSPECT_EVENT = 'nopodcast:inspect';
   var MAX_CACHED_SOURCES = 24;
+
+  var CHIP_SELECTOR = 'ytmusic-chip-cloud-chip-renderer';
+  var GUIDE_SELECTOR = 'ytmusic-guide-entry-renderer';
+  var COMPONENT_SELECTOR = CHIP_SELECTOR + ',' + GUIDE_SELECTOR;
+  var COMPONENT_ATTR =
+    (Classifier &&
+      Classifier.constants &&
+      Classifier.constants.COMPONENT_ATTR) ||
+    'data-nopodcast-component';
 
   var cachedSources = [];
   var lastPayload = '';
@@ -81,27 +99,115 @@
     return sources;
   }
 
+  // ---------------------------------------------------------------------------
+  // Component metadata (chips and guide entries)
+  //
+  // These Polymer components expose their renderer data as `element.data` in
+  // the MAIN world. content.js cannot read that property from its isolated
+  // world, so this script classifies the components and marks them with an
+  // attribute that content.js can see. No visible text is read.
+  // ---------------------------------------------------------------------------
+
+  function getComponentData(element) {
+    if (!element) return null;
+
+    try {
+      if (element.data) return element.data;
+    } catch (error) {
+      // The component may not expose data yet.
+    }
+
+    try {
+      var internal = element.__data;
+      if (internal && internal.data) return internal.data;
+      return internal || null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function getComponentReason(element) {
+    if (!Classifier || !element || !element.matches) return null;
+
+    var data = getComponentData(element);
+
+    if (
+      element.matches(CHIP_SELECTOR) &&
+      Classifier.isPodcastChipData(data)
+    ) {
+      return Classifier.constants.COMPONENT_PODCAST_CHIP;
+    }
+
+    if (
+      element.matches(GUIDE_SELECTOR) &&
+      Classifier.isEpisodesForLaterGuideData(data)
+    ) {
+      return Classifier.constants.COMPONENT_EPISODES_FOR_LATER;
+    }
+
+    return null;
+  }
+
+  function markComponent(element) {
+    var reason = getComponentReason(element);
+
+    if (reason) {
+      if (element.getAttribute(COMPONENT_ATTR) !== reason) {
+        element.setAttribute(COMPONENT_ATTR, reason);
+      }
+      return;
+    }
+
+    if (element.hasAttribute(COMPONENT_ATTR)) {
+      element.removeAttribute(COMPONENT_ATTR);
+    }
+  }
+
+  function inspectComponents(root) {
+    if (!Classifier) return;
+
+    var scope = root || document;
+    if (!scope) return;
+
+    if (scope.nodeType === 1 && scope.matches(COMPONENT_SELECTOR)) {
+      markComponent(scope);
+    }
+
+    if (!scope.querySelectorAll) return;
+
+    var components = scope.querySelectorAll(COMPONENT_SELECTOR);
+    for (var i = 0; i < components.length; i += 1) {
+      markComponent(components[i]);
+    }
+  }
+
   function handleEvent(event) {
     var detail = event && event.detail;
-    if (!detail || typeof detail !== 'object') return;
 
-    var sources = [];
-    var keys = ['response', 'pageData', 'data', 'initialData'];
+    if (detail && typeof detail === 'object') {
+      var sources = [];
+      var keys = ['response', 'pageData', 'data', 'initialData'];
 
-    for (var i = 0; i < keys.length; i += 1) {
-      var candidate = detail[keys[i]];
-      if (candidate && typeof candidate === 'object') sources.push(candidate);
+      for (var i = 0; i < keys.length; i += 1) {
+        var candidate = detail[keys[i]];
+        if (candidate && typeof candidate === 'object') sources.push(candidate);
+      }
+
+      // Some YouTube events put the response fields directly in detail.
+      if (
+        sources.length === 0 &&
+        (detail.contents || detail.continuationContents)
+      ) {
+        sources.push(detail);
+      }
+
+      for (var j = 0; j < sources.length; j += 1) {
+        remember(sources[j]);
+        publish([sources[j]]);
+      }
     }
 
-    // Some YouTube events put the response fields directly in detail.
-    if (sources.length === 0 && (detail.contents || detail.continuationContents)) {
-      sources.push(detail);
-    }
-
-    for (var j = 0; j < sources.length; j += 1) {
-      remember(sources[j]);
-      publish([sources[j]]);
-    }
+    inspectComponents(document);
   }
 
   function patchFetch() {
@@ -131,6 +237,7 @@
                   .then(function (data) {
                     remember(data);
                     publish([data]);
+                    inspectComponents(document);
                   })
                   .catch(function () {
                     // Not JSON or body already consumed.
@@ -156,6 +263,15 @@
     function () {
       patchFetch();
       publish(collect(), true);
+      inspectComponents(document);
+    },
+    true
+  );
+
+  window.addEventListener(
+    INSPECT_EVENT,
+    function () {
+      inspectComponents(document);
     },
     true
   );
@@ -171,6 +287,7 @@
   }
 
   patchFetch();
+  inspectComponents(document);
 
   // ytcfg is created by an inline script, which may run after this script.
   var attempts = 0;
@@ -192,6 +309,7 @@
       patchFetch();
       var initial = getInitialData();
       if (initial) publish([initial]);
+      inspectComponents(document);
     },
     { once: true }
   );

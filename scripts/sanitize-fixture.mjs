@@ -69,6 +69,15 @@ const GENERIC_TITLES = new Set([
   'videos',
 ]);
 
+function normalizeText(text) {
+  return String(text == null ? '' : text)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function hashChars(seed, count) {
   const alphabet =
     'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
@@ -255,7 +264,7 @@ function collectItem(item, index, maps) {
 
   const titleTexts = collectRuns(renderer.title, []);
   for (const text of titleTexts) {
-    const normalized = Classifier.normalizeText(text);
+    const normalized = normalizeText(text);
     if (
       !isGenericText(text) &&
       !GENERIC_TITLES.has(normalized) &&
@@ -273,7 +282,7 @@ function collectItem(item, index, maps) {
     ...collectRuns(renderer.flexColumns, []),
   ];
   for (const text of subtitleTexts) {
-    const normalized = Classifier.normalizeText(text);
+    const normalized = normalizeText(text);
     if (
       !isGenericText(text) &&
       !GENERIC_TITLES.has(normalized) &&

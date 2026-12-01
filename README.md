@@ -13,18 +13,20 @@ no recopila ni envía datos. Requiere Chrome/Chromium 111 o superior, o Firefox
 
 - Oculta tarjetas de pódcasts y episodios en toda la interfaz: inicio, búsqueda,
   biblioteca, listas, colas y páginas de detalle.
-- Oculta el chip **Pódcasts** de la parte superior.
+- Oculta el chip **Pódcasts** de la parte superior; se reconoce por los
+  metadatos de su filtro, no por su etiqueta.
 - Oculta la entrada **Episodios para más tarde** del menú lateral; se reconoce
-  por su identificador de la lista automática, no por el texto.
+  por su endpoint `VLSE`/`SE`, no por su texto.
 - En listas mixtas conserva los elementos musicales y elimina solo los
   episodios o pistas no musicales.
 - Oculta una estantería cuando todos sus elementos han sido ocultados.
 - Procesa contenido dinámico: navegación interna, continuaciones y resultados
   que se cargan después.
 
-No se oculta una canción solo porque su título contenga palabras como
-“podcast” o “entrevista”. Las etiquetas visibles se usan únicamente como
-respaldo cuando los metadatos no alcanzan.
+No se lee ningún texto visible: ni títulos, ni subtítulos, ni etiquetas. La
+clasificación usa únicamente metadatos y endpoints. Si una tarjeta no expone
+metadatos reconocibles, permanece visible aunque su texto mencione “podcast” o
+“entrevista”.
 
 ## Estructura
 
@@ -33,9 +35,9 @@ src/
   manifest.base.json       Configuración compartida
   manifest.chrome.json     Particularidades de Chrome
   manifest.firefox.json    ID de Gecko y requisitos de Firefox
-  classifier.js            Clasificación a partir de metadatos y enlaces
+  classifier.js            Clasificación a partir de metadatos, enlaces y componentes
   content.js               Filtrado del DOM y observador de cambios
-  page.js                  Puente en el mundo MAIN para leer datos de YouTube
+  page.js                  Puente en el mundo MAIN; lee datos y marca componentes
   styles.css               Reglas de ocultación temprana
 scripts/
   build.mjs                Genera las carpetas y los paquetes
@@ -90,9 +92,10 @@ manifiestos; no hay que editar `version` a mano en `manifest.*.json`.
 - No se usa código remoto.
 - Todo el filtrado ocurre localmente en la pestaña de YouTube Music.
 
-La extensión lee los datos que YouTube Music ya cargó en la página y observa el
-DOM para decidir qué ocultar. No modifica los datos de la aplicación ni elimina
-elementos del DOM: solo aplica `display: none` a las tarjetas no musicales.
+La extensión lee los datos que YouTube Music ya cargó en la página, incluidos
+los metadatos de sus componentes, y observa el DOM para decidir qué ocultar. No
+modifica los datos de la aplicación ni elimina elementos del DOM: solo aplica
+`display: none` y marcas internas a los elementos no musicales.
 
 La política completa está en [PRIVACY.md](PRIVACY.md).
 
@@ -102,12 +105,13 @@ La política completa está en [PRIVACY.md](PRIVACY.md).
   pueden necesitar ajustes.
 - Las transmisiones en vivo y el contenido subido por usuarios se conservan en
   esta primera versión; el criterio se revisará después de las pruebas.
-- Una entrevista sin metadatos de pódcast y sin etiqueta visible podría no
-  ocultarse. La regla de etiquetas es deliberadamente conservadora.
+- Una tarjeta sin metadatos de pódcast (por ejemplo, una playlist `PL...`
+  antigua cuyo único indicio sea el texto “Pódcast”) no se oculta. Es el
+  comportamiento conservador: nunca se decide por texto visible.
 - Una estantería de programas o pódcasts cuyos elementos no traigan metadatos
   puede quedar visible. No se oculta por el título de la estantería.
-- El chip **Pódcasts** se reconoce por su etiqueta visible. Si YouTube la
-  traduce a otro idioma, el chip puede quedar visible.
+- El chip **Pódcasts** se reconoce por la firma de su filtro. Si YouTube cambia
+  esa estructura o deja de exponer `element.data`, el chip permanece visible.
 - En una página directa de pódcast se ocultan sus elementos, pero la cabecera
   de la página puede seguir visible. No hay redirección ni aviso.
 
@@ -148,7 +152,10 @@ Con una sesión de YouTube Music, comprobar:
 
 - Los episodios y programas de pódcast desaparecen del inicio.
 - Las canciones, álbumes, artistas, mixes y listas musicales siguen visibles.
-- El chip **Pódcasts** y **Episodios para más tarde** no aparecen.
+- El chip **Pódcasts** y **Episodios para más tarde** no aparecen, y el resto
+  de chips musicales sigue visible.
+- Una tarjeta cuyo texto mencione “podcast” pero no traiga metadatos permanece
+  visible.
 - Una lista mixta conserva sus canciones y pierde solo los episodios.
 - Al navegar sin recargar (inicio → búsqueda → biblioteca) el filtrado sigue
   funcionando.

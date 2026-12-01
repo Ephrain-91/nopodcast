@@ -16,6 +16,56 @@ const html = readFileSync(
 const initialData = Classifier.extractInitialDataFromHtml(html);
 const index = Classifier.buildIndex(initialData);
 
+// Chip params captured from music.youtube.com in Spanish, French and English
+// (identical in all three) plus the older value stored in the fixture.
+const PODCAST_CHIP_PARAMS_CURRENT =
+  'ggNCSgQIDBADSgQIBxABSgQIBRABSgQIChABSgQIDRABSgQICRABSgQICBABSgQIDhABSgQIBBABSgQIAxABSgQIBhAB';
+const PODCAST_CHIP_PARAMS_LEGACY =
+  'ggNCSgQIDBADSgQICRABSgQICBABSgQIBxABSgQIBBABSgQIDhABSgQIAxABSgQIDRABSgQIChABSgQIBhABSgQIBRAB';
+const RELAX_CHIP_PARAMS =
+  'ggNCSgQIDBABSgQIBxADSgQIBRABSgQIChABSgQIDRABSgQICRABSgQICBABSgQIDhABSgQIBBABSgQIAxABSgQIBhAB';
+const FOCUS_CHIP_PARAMS =
+  'ggNCSgQIDBABSgQIBxABSgQIBRABSgQIChABSgQIDRABSgQICRABSgQICBABSgQIDhABSgQIBBABSgQIAxABSgQIBhAD';
+
+function chipData({ text = '', browseId = 'FEmusic_home', params } = {}) {
+  return {
+    chipCloudChipRenderer: {
+      text: text ? { runs: [{ text }] } : undefined,
+      navigationEndpoint: {
+        browseEndpoint: { browseId, params },
+      },
+    },
+  };
+}
+
+function guideData(browseId, guideEntryId) {
+  return {
+    guideEntryRenderer: {
+      navigationEndpoint: { browseEndpoint: { browseId } },
+      entryData: { guideEntryData: { guideEntryId } },
+    },
+  };
+}
+
+function findFirstChip(value) {
+  if (!value || typeof value !== 'object') return null;
+  if (value.chipCloudChipRenderer) return value.chipCloudChipRenderer;
+
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findFirstChip(item);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  for (const child of Object.values(value)) {
+    const found = findFirstChip(child);
+    if (found) return found;
+  }
+  return null;
+}
+
 test('extrae los bloques de YTMUSIC_INITIAL_DATA del HTML', () => {
   assert.ok(initialData.length >= 2);
   assert.ok(initialData.some((entry) => entry.contents));
@@ -100,71 +150,128 @@ test('clasifica enlaces del DOM', () => {
   );
 });
 
-test('reconoce el chip y la entrada de episodios para más tarde', () => {
-  assert.equal(Classifier.isPodcastChipText('Pódcast'), true);
-  assert.equal(Classifier.isPodcastChipText('Pódcasts'), true);
-  assert.equal(Classifier.isPodcastChipText('Podcast'), true);
-  assert.equal(Classifier.isPodcastChipText('Podcasts'), true);
-  assert.equal(Classifier.isPodcastChipText('Podcast y música'), false);
-  assert.equal(Classifier.isEpisodesForLaterText(index, 'Episodios para más tarde'), true);
-  assert.equal(Classifier.isEpisodesForLaterText(index, 'Episodios para más tarde '), true);
-  assert.equal(Classifier.isEpisodesForLaterText(index, 'Episodios guardados'), false);
-});
+test('reconoce el chip de pódcasts por su firma y no por la etiqueta', () => {
+  for (const params of [
+    PODCAST_CHIP_PARAMS_CURRENT,
+    PODCAST_CHIP_PARAMS_LEGACY,
+  ]) {
+    assert.equal(Classifier.isPodcastChipData(chipData({ text: 'Podcasts', params })), true);
+    assert.equal(Classifier.isPodcastChipData(chipData({ text: 'Pódcasts', params })), true);
+    assert.equal(
+      Classifier.isPodcastChipData(chipData({ text: 'etiqueta arbitraria', params })),
+      true
+    );
+  }
 
-test('reconoce la entrada de episodios por su endpoint en cualquier idioma', () => {
-  const guide = {
-    items: [
-      {
-        guideSectionRenderer: {
-          items: [
-            {
-              guideEntryRenderer: {
-                navigationEndpoint: { browseEndpoint: { browseId: 'VLSE' } },
-                formattedTitle: { runs: [{ text: 'Escuchar más tarde' }] },
-              },
-            },
-            {
-              guideEntryRenderer: {
-                entryData: { guideEntryData: { guideEntryId: 'SE' } },
-                formattedTitle: { runs: [{ text: 'Escuchar después' }] },
-              },
-            },
-            {
-              guideEntryRenderer: {
-                navigationEndpoint: {
-                  browseEndpoint: { browseId: 'FEmusic_home' },
-                },
-                formattedTitle: { runs: [{ text: 'Inicio' }] },
-              },
-            },
-          ],
-        },
+  assert.equal(Classifier.hasPodcastChipSignature(PODCAST_CHIP_PARAMS_CURRENT), true);
+  assert.equal(Classifier.hasPodcastChipSignature(PODCAST_CHIP_PARAMS_LEGACY), true);
+
+  assert.equal(
+    Classifier.isPodcastChipData(chipData({ text: 'Podcasts', params: RELAX_CHIP_PARAMS })),
+    false
+  );
+  assert.equal(
+    Classifier.isPodcastChipData(chipData({ text: 'Relax', params: RELAX_CHIP_PARAMS })),
+    false
+  );
+  assert.equal(
+    Classifier.isPodcastChipData(chipData({ text: 'Focus', params: FOCUS_CHIP_PARAMS })),
+    false
+  );
+
+  assert.equal(
+    Classifier.isPodcastChipData({
+      chipCloudChipRenderer: {
+        navigationEndpoint: { browseEndpoint: { browseId: 'FEmusic_podcasts' } },
       },
-    ],
-  };
+    }),
+    true
+  );
+  assert.equal(
+    Classifier.isPodcastChipData(chipData({ browseId: 'FEmusic_explore' })),
+    false
+  );
+  assert.equal(Classifier.isPodcastChipData(null), false);
+  assert.equal(Classifier.isPodcastChipData({}), false);
 
-  const guideIndex = Classifier.buildIndex(guide);
+  const fixtureChip = findFirstChip(initialData);
+  assert.ok(fixtureChip);
+  assert.equal(Classifier.isPodcastChipData(fixtureChip), true);
+});
+
+test('falla de forma segura con params de chip inválidos', () => {
+  const invalidParams = [
+    null,
+    undefined,
+    '',
+    'no-base64',
+    'ggNC===',
+    'A'.repeat(5000),
+    Buffer.from([0x08, 0x80]).toString('base64'),
+    Buffer.from([0x0b]).toString('base64'),
+    Buffer.from([0x82, 0x03]).toString('base64'),
+  ];
+
+  for (const params of invalidParams) {
+    assert.equal(Classifier.isPodcastChipData(chipData({ params })), false);
+  }
+
+  assert.equal(Classifier.hasPodcastChipSignature(null), false);
+  assert.equal(Classifier.hasPodcastChipSignature('%%%'), false);
+});
+
+test('reconoce la entrada de episodios por VLSE/SE y no por su título', () => {
+  assert.equal(Classifier.isEpisodesForLaterGuideData(guideData('VLSE')), true);
+  assert.equal(Classifier.isEpisodesForLaterGuideData(guideData('SE')), true);
   assert.equal(
-    Classifier.isEpisodesForLaterText(guideIndex, 'Escuchar más tarde'),
+    Classifier.isEpisodesForLaterGuideData(guideData(undefined, 'SE')),
     true
   );
+
+  assert.equal(Classifier.isEpisodesForLaterGuideData(guideData('VLLM')), false);
+  assert.equal(Classifier.isEpisodesForLaterGuideData(guideData('VLSS')), false);
   assert.equal(
-    Classifier.isEpisodesForLaterText(guideIndex, 'Escuchar después'),
-    true
+    Classifier.isEpisodesForLaterGuideData(guideData('VLPLdesconocida')),
+    false
   );
-  assert.equal(Classifier.isEpisodesForLaterText(guideIndex, 'Inicio'), false);
-  // El respaldo hardcodeado sigue funcionando si falta el dato de la guía.
   assert.equal(
-    Classifier.isEpisodesForLaterText(guideIndex, 'Episodios para más tarde'),
-    true
+    Classifier.isEpisodesForLaterGuideData({
+      guideEntryRenderer: {
+        formattedTitle: { runs: [{ text: 'Episodes for Later' }] },
+      },
+    }),
+    false
+  );
+  assert.equal(Classifier.isEpisodesForLaterGuideData(null), false);
+});
+
+test('ya no expone reglas de clasificación por texto visible', () => {
+  assert.equal(Classifier.isPodcastLabel, undefined);
+  assert.equal(Classifier.isEpisodeLabel, undefined);
+  assert.equal(Classifier.isPodcastChipText, undefined);
+  assert.equal(Classifier.isEpisodesForLaterText, undefined);
+  assert.equal(Classifier.normalizeText, undefined);
+  assert.equal(Classifier.createIndex().episodesForLaterLabels, undefined);
+  assert.equal(
+    Classifier.constants.COMPONENT_ATTR,
+    'data-nopodcast-component'
+  );
+  assert.equal(Classifier.constants.COMPONENT_PODCAST_CHIP, 'podcast-chip');
+  assert.equal(
+    Classifier.constants.COMPONENT_EPISODES_FOR_LATER,
+    'episodes-for-later'
   );
 });
 
-test('no oculta por palabras en el título', () => {
-  assert.equal(Classifier.isPodcastLabel('Podcast de música'), false);
-  assert.equal(Classifier.isPodcastLabel('Entrevista con un artista'), false);
-  assert.equal(Classifier.isEpisodeLabel('Episodio especial de mi canción'), false);
-  assert.equal(Classifier.isEpisodeLabel('Episodio'), true);
+test('una tarjeta sin metadatos permanece desconocida aunque su texto mencione pódcast', () => {
+  assert.equal(
+    Classifier.classifyHref(index, 'playlist?list=PLdesconocida123456').action,
+    'unknown'
+  );
+  assert.equal(
+    Classifier.classifyHref(index, 'watch?v=desconocido123').action,
+    'unknown'
+  );
 });
 
 test('oculta programas por metadatos y no por el título de la estantería', () => {

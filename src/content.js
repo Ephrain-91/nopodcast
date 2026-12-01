@@ -49,17 +49,14 @@
 
   var CHIP_SELECTOR = 'ytmusic-chip-cloud-chip-renderer';
   var GUIDE_SELECTOR = 'ytmusic-guide-entry-renderer';
+  var COMPONENT_SELECTOR = CHIP_SELECTOR + ',' + GUIDE_SELECTOR;
   var SHELF_SELECTOR =
     'ytmusic-carousel-shelf-renderer,ytmusic-shelf-renderer';
 
-  var LABEL_SELECTOR = [
-    '.subtitle',
-    '.second-title',
-    '.secondary-title',
-    '.byline',
-    '.inline-badges',
-    'ytmusic-responsive-list-item-renderer .secondary-flex-columns yt-formatted-string',
-  ].join(',');
+  var COMPONENT_ATTR = Classifier.constants.COMPONENT_ATTR;
+  var COMPONENT_PODCAST_CHIP = Classifier.constants.COMPONENT_PODCAST_CHIP;
+  var COMPONENT_EPISODES_FOR_LATER =
+    Classifier.constants.COMPONENT_EPISODES_FOR_LATER;
 
   var index = Classifier.createIndex();
   var earlyStyle = null;
@@ -68,6 +65,7 @@
   var flushScheduled = false;
   var fullScanScheduled = false;
   var parsedScripts = new WeakSet();
+  var componentsPending = false;
 
   function raf(callback) {
     if (typeof window.requestAnimationFrame === 'function') {
@@ -75,10 +73,6 @@
     } else {
       window.setTimeout(callback, 16);
     }
-  }
-
-  function getText(element) {
-    return element ? String(element.textContent || '') : '';
   }
 
   function isHidden(element) {
@@ -105,14 +99,51 @@
     return !element.querySelector(CARD_SELECTOR);
   }
 
-  function getChipText(chip) {
-    var text = chip.querySelector('.text');
-    return text ? getText(text) : getText(chip);
+  function isComponentReason(reason) {
+    return (
+      reason === COMPONENT_PODCAST_CHIP ||
+      reason === COMPONENT_EPISODES_FOR_LATER
+    );
   }
 
-  function getGuideTitle(entry) {
-    var title = entry.querySelector('.title');
-    return title ? getText(title) : getText(entry);
+  // page.js marks components in the MAIN world because their renderer data
+  // (including the podcast chip params and the VLSE/SE guide endpoint) is not
+  // reachable from this isolated world. This script only reads the marker.
+  function syncComponent(element) {
+    if (!element || !element.getAttribute) return;
+
+    var marker = element.getAttribute(COMPONENT_ATTR);
+    if (isComponentReason(marker)) {
+      hide(element, marker);
+      return;
+    }
+
+    var reason = element.getAttribute(HIDDEN_ATTR);
+    if (isComponentReason(reason)) unhide(element);
+  }
+
+  function syncPageComponents(root) {
+    var scope = root || document;
+    if (!scope) return;
+
+    if (scope.nodeType === 1 && scope.matches(COMPONENT_SELECTOR)) {
+      syncComponent(scope);
+    }
+
+    if (!scope.querySelectorAll) return;
+
+    var components = scope.querySelectorAll(COMPONENT_SELECTOR);
+    for (var i = 0; i < components.length; i += 1) {
+      syncComponent(components[i]);
+    }
+  }
+
+  function requestComponentInspection() {
+    try {
+      window.dispatchEvent(new CustomEvent('nopodcast:inspect'));
+    } catch (error) {
+      // The MAIN-world bridge is optional; without it nothing is marked.
+    }
   }
 
   function classifyCard(card) {
@@ -120,19 +151,10 @@
 
     var anchors = card.querySelectorAll('a[href]');
     var decision = 'unknown';
-    var hasVideoLink = false;
-    var hasPlaylistLink = false;
 
     for (var i = 0; i < anchors.length; i += 1) {
       var href = anchors[i].getAttribute('href') || anchors[i].href || '';
       var result = Classifier.classifyHref(index, href);
-
-      if (href.indexOf('watch?') !== -1 || href.indexOf('watch/') !== -1) {
-        hasVideoLink = true;
-      }
-      if (href.indexOf('playlist?') !== -1 || href.indexOf('playlist/') !== -1) {
-        hasPlaylistLink = true;
-      }
 
       if (result.action === 'hide') {
         decision = 'hide';
@@ -147,39 +169,10 @@
       hide(card, 'metadata');
       return;
     }
-    if (decision === 'keep') {
-      var keepReason = card.getAttribute(HIDDEN_ATTR);
-      if (
-        keepReason &&
-        (keepReason.indexOf('label-') === 0 || keepReason === 'metadata')
-      ) {
-        unhide(card);
-      }
-      return;
-    }
 
-    // Visible labels are only a fallback. "Pódcast" is used for playlist
-    // cards; "Episodio" can also identify a video card. The title is never
-    // inspected, so a song called "Podcast" or "Entrevista" is preserved.
-    var labels = card.querySelectorAll(LABEL_SELECTOR);
-    for (var j = 0; j < labels.length; j += 1) {
-      var labelText = getText(labels[j]);
-      if (Classifier.isEpisodeLabel(labelText)) {
-        hide(card, 'label-episode');
-        return;
-      }
-      if (
-        Classifier.isPodcastLabel(labelText) &&
-        !hasVideoLink &&
-        (hasPlaylistLink || anchors.length === 0)
-      ) {
-        hide(card, 'label-podcast');
-        return;
-      }
-    }
-
-    var labelReason = card.getAttribute(HIDDEN_ATTR);
-    if (labelReason && labelReason.indexOf('label-') === 0) unhide(card);
+    // Visible text is never inspected. A card without recognizable metadata
+    // stays visible, even if its title or subtitle mentions "podcast".
+    if (card.getAttribute(HIDDEN_ATTR) === 'metadata') unhide(card);
   }
 
   function pruneShelf(shelf) {
@@ -225,8 +218,7 @@
       if (
         parent &&
         (parent.closest(CARD_SELECTOR) ||
-          parent.closest(CHIP_SELECTOR) ||
-          parent.closest(GUIDE_SELECTOR) ||
+          parent.closest(COMPONENT_SELECTOR) ||
           parent.closest(SHELF_SELECTOR))
       ) {
         processNode(parent);
@@ -236,12 +228,13 @@
 
     var element = node;
 
-    if (element.matches(CHIP_SELECTOR) && Classifier.isPodcastChipText(getChipText(element))) {
-      hide(element, 'podcast-chip');
-    }
-
-    if (element.matches(GUIDE_SELECTOR) && Classifier.isEpisodesForLaterText(index, getGuideTitle(element))) {
-      hide(element, 'episodes-for-later');
+    // Components are classified by page.js from their MAIN-world data. Mark
+    // the batch dirty so the markers are refreshed after it is processed.
+    if (
+      element.matches(COMPONENT_SELECTOR) ||
+      element.querySelector(COMPONENT_SELECTOR)
+    ) {
+      componentsPending = true;
     }
 
     if (element.matches(CARD_SELECTOR)) classifyCard(element);
@@ -249,34 +242,12 @@
     var cards = element.querySelectorAll(CARD_SELECTOR);
     for (var i = 0; i < cards.length; i += 1) classifyCard(cards[i]);
 
-    var chips = element.querySelectorAll(CHIP_SELECTOR);
-    for (var j = 0; j < chips.length; j += 1) {
-      if (Classifier.isPodcastChipText(getChipText(chips[j]))) {
-        hide(chips[j], 'podcast-chip');
-      }
-    }
-
-    var guides = element.querySelectorAll(GUIDE_SELECTOR);
-    for (var k = 0; k < guides.length; k += 1) {
-      if (Classifier.isEpisodesForLaterText(index, getGuideTitle(guides[k]))) {
-        hide(guides[k], 'episodes-for-later');
-      }
-    }
-
-    // A mutation can add an anchor or text inside an existing card, chip or
-    // guide entry. Re-evaluate the closest matching ancestor as well.
+    // A mutation can add an anchor or text inside an existing card. Re-evaluate
+    // the closest matching ancestor as well.
     var closestCard = element.closest(CARD_SELECTOR);
     if (closestCard) classifyCard(closestCard);
 
-    var closestChip = element.closest(CHIP_SELECTOR);
-    if (closestChip && Classifier.isPodcastChipText(getChipText(closestChip))) {
-      hide(closestChip, 'podcast-chip');
-    }
-
-    var closestGuide = element.closest(GUIDE_SELECTOR);
-    if (closestGuide && Classifier.isEpisodesForLaterText(index, getGuideTitle(closestGuide))) {
-      hide(closestGuide, 'episodes-for-later');
-    }
+    if (element.closest(COMPONENT_SELECTOR)) componentsPending = true;
 
     var closestShelf = element.closest(SHELF_SELECTOR);
     if (closestShelf) pruneShelf(closestShelf);
@@ -302,6 +273,13 @@
     });
 
     for (var i = 0; i < nodes.length; i += 1) processNode(nodes[i]);
+
+    if (componentsPending) {
+      componentsPending = false;
+      requestComponentInspection();
+      syncPageComponents(document);
+    }
+
     pruneShelves(document);
   }
 
@@ -315,19 +293,8 @@
     var cards = document.querySelectorAll(CARD_SELECTOR);
     for (var i = 0; i < cards.length; i += 1) classifyCard(cards[i]);
 
-    var chips = document.querySelectorAll(CHIP_SELECTOR);
-    for (var j = 0; j < chips.length; j += 1) {
-      if (Classifier.isPodcastChipText(getChipText(chips[j]))) {
-        hide(chips[j], 'podcast-chip');
-      }
-    }
-
-    var guides = document.querySelectorAll(GUIDE_SELECTOR);
-    for (var k = 0; k < guides.length; k += 1) {
-      if (Classifier.isEpisodesForLaterText(index, getGuideTitle(guides[k]))) {
-        hide(guides[k], 'episodes-for-later');
-      }
-    }
+    requestComponentInspection();
+    syncPageComponents(document);
 
     pruneShelves(document);
   }
@@ -432,6 +399,9 @@
     } catch (error) {
       // The page bridge is optional; the script-tag fallback still works.
     }
+
+    requestComponentInspection();
+    syncPageComponents(document);
   }
 
   // ---------------------------------------------------------------------------

@@ -18,6 +18,10 @@
   var PAGE_TYPE_NON_MUSIC_TRACK = 'MUSIC_PAGE_TYPE_NON_MUSIC_AUDIO_TRACK_PAGE';
   var VIDEO_TYPE_PODCAST_EPISODE = 'MUSIC_VIDEO_TYPE_PODCAST_EPISODE';
 
+  var COMPONENT_ATTR = 'data-nopodcast-component';
+  var COMPONENT_PODCAST_CHIP = 'podcast-chip';
+  var COMPONENT_EPISODES_FOR_LATER = 'episodes-for-later';
+
   var MUSIC_VIDEO_TYPES = new Set([
     'MUSIC_VIDEO_TYPE_OMV',
     'MUSIC_VIDEO_TYPE_UGC',
@@ -27,30 +31,6 @@
   // "Episodios para más tarde" is the auto-generated playlist SE. It is not a
   // music playlist even though its page type is MUSIC_PAGE_TYPE_PLAYLIST.
   var KNOWN_NON_MUSIC_PLAYLIST_IDS = ['SE'];
-
-  var PODCAST_LABELS = new Set([
-    'podcast',
-    'podcasts',
-    'episodio',
-    'episodios',
-    'episode',
-    'episodes',
-  ]);
-
-  var EPISODE_LABELS = new Set([
-    'episodio',
-    'episodios',
-    'episode',
-    'episodes',
-  ]);
-
-  var EPISODES_FOR_LATER_LABELS = new Set([
-    'episodios para mas tarde',
-    'episodios para ver mas tarde',
-    'episodes for later',
-    'episodes for watch later',
-    'episodios para mais tarde',
-  ]);
 
   function createIndex() {
     return {
@@ -66,9 +46,6 @@
       allowedPlaylistIds: new Set(),
       // Known non-music playlists that do not carry a podcast page type.
       nonMusicPlaylistIds: new Set(KNOWN_NON_MUSIC_PLAYLIST_IDS),
-      // Localized titles of the "Episodes for later" guide entry, read from
-      // the page data so the rule does not depend on hardcoded translations.
-      episodesForLaterLabels: new Set(),
     };
   }
 
@@ -133,33 +110,6 @@
       if (typeof browseId === 'string') {
         if (browseId.indexOf('MPSP') === 0) addPodcastShow(index, browseId);
         if (browseId.indexOf('MPED') === 0) addNonMusicTrack(index, browseId);
-      }
-    }
-
-    // The guide entry links to the auto-generated playlist "SE" (browseId
-    // "VLSE"). Its title is localized, so take it from the page data instead
-    // of hardcoding every translation.
-    var guideEntry = value.guideEntryRenderer;
-    if (guideEntry && guideEntry.formattedTitle && guideEntry.formattedTitle.runs) {
-      var guideEndpoint =
-        guideEntry.navigationEndpoint && guideEntry.navigationEndpoint.browseEndpoint;
-      var guideBrowseId = guideEndpoint && guideEndpoint.browseId;
-      var guideEntryId =
-        guideEntry.entryData &&
-        guideEntry.entryData.guideEntryData &&
-        guideEntry.entryData.guideEntryData.guideEntryId;
-
-      if (guideEntryId === 'SE' || guideBrowseId === 'VLSE' || guideBrowseId === 'SE') {
-        addId(
-          index.episodesForLaterLabels,
-          normalizeText(
-            guideEntry.formattedTitle.runs
-              .map(function (run) {
-                return run.text;
-              })
-              .join('')
-          )
-        );
       }
     }
 
@@ -300,51 +250,189 @@
     return { action: 'unknown' };
   }
 
-  function normalizeText(text) {
-    return String(text == null ? '' : text)
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
+  // ---------------------------------------------------------------------------
+  // Component metadata (read from the MAIN world by page.js)
+  //
+  // The podcast chip has no usable href or endpoint in the rendered DOM, and
+  // every chip shares browseId "FEmusic_home". The JSON data does carry a
+  // per-chip "params" value; the podcast filter contains the protobuf record
+  // { field 1: 12, field 2: 3 } in both the current interface and the older
+  // capture. That signature is used instead of the visible label, so the rule
+  // works in any language and fails open when the structure is unknown.
+  // ---------------------------------------------------------------------------
 
-  function isPodcastLabel(text) {
-    var normalized = normalizeText(text);
-    if (!normalized) return false;
-    if (PODCAST_LABELS.has(normalized)) return true;
+  var MAX_PARAMS_LENGTH = 4096;
+  var MAX_PROTO_DEPTH = 4;
+  var BASE64_CHARS =
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
-    // "Pódcast • 1 M de visualizaciones" and similar subtitles.
-    var firstPart = normalized.split(' • ')[0].trim();
-    return PODCAST_LABELS.has(firstPart);
-  }
-
-  function isEpisodeLabel(text) {
-    var normalized = normalizeText(text);
-    if (!normalized) return false;
-    var firstPart = normalized.split(' • ')[0].trim();
-    return EPISODE_LABELS.has(firstPart);
-  }
-
-  // The podcast chip has no stable endpoint in the DOM: every chip uses
-  // FEmusic_home and the chip's <a> carries no href or params. This visible
-  // label is the only signal. It is deliberately exact and fails open: a
-  // translated label leaves the chip visible instead of hiding a music chip.
-  function isPodcastChipText(text) {
-    var normalized = normalizeText(text);
-    return normalized === 'podcast' || normalized === 'podcasts';
-  }
-
-  function isEpisodesForLaterText(index, text) {
-    var normalized = normalizeText(text);
-    if (
-      index &&
-      index.episodesForLaterLabels &&
-      index.episodesForLaterLabels.has(normalized)
-    ) {
-      return true;
+  function base64ToBytes(value) {
+    if (typeof value !== 'string' || !value || value.length > MAX_PARAMS_LENGTH) {
+      return null;
     }
-    return EPISODES_FOR_LATER_LABELS.has(normalized);
+
+    var match = /^([A-Za-z0-9+/]*)(={0,2})$/.exec(value);
+    if (!match || !match[1] || match[1].length % 4 === 1) return null;
+
+    var clean = match[1];
+    var bytes = [];
+    var buffer = 0;
+    var bits = 0;
+
+    for (var i = 0; i < clean.length; i += 1) {
+      var index = BASE64_CHARS.indexOf(clean.charAt(i));
+      if (index < 0) return null;
+      buffer = (buffer << 6) | index;
+      bits += 6;
+      if (bits >= 8) {
+        bits -= 8;
+        bytes.push((buffer >> bits) & 0xff);
+      }
+    }
+
+    return bytes;
+  }
+
+  function readVarint(bytes, start) {
+    var value = 0;
+    var shift = 0;
+    var position = start;
+    var byte;
+
+    while (position < bytes.length) {
+      byte = bytes[position];
+      position += 1;
+      value += (byte & 0x7f) * Math.pow(2, shift);
+      if ((byte & 0x80) === 0) return { value: value, next: position };
+      shift += 7;
+      if (shift > 35) return null;
+    }
+
+    return null;
+  }
+
+  function parseProtoFields(bytes) {
+    if (!bytes || typeof bytes.length !== 'number') return null;
+
+    var fields = [];
+    var position = 0;
+
+    while (position < bytes.length) {
+      var tag = readVarint(bytes, position);
+      if (!tag) return null;
+      position = tag.next;
+
+      var field = Math.floor(tag.value / 8);
+      var wire = tag.value % 8;
+      if (field <= 0) return null;
+
+      if (wire === 0) {
+        var scalar = readVarint(bytes, position);
+        if (!scalar) return null;
+        position = scalar.next;
+        fields.push({ field: field, wire: wire, value: scalar.value });
+      } else if (wire === 2) {
+        var length = readVarint(bytes, position);
+        if (!length) return null;
+        position = length.next;
+        var end = position + length.value;
+        if (length.value < 0 || end > bytes.length) return null;
+        fields.push({
+          field: field,
+          wire: wire,
+          bytes: bytes.slice(position, end),
+        });
+        position = end;
+      } else if (wire === 1) {
+        if (position + 8 > bytes.length) return null;
+        fields.push({ field: field, wire: wire });
+        position += 8;
+      } else if (wire === 5) {
+        if (position + 4 > bytes.length) return null;
+        fields.push({ field: field, wire: wire });
+        position += 4;
+      } else {
+        return null;
+      }
+    }
+
+    return fields;
+  }
+
+  function messageHasScalarPair(bytes, first, second) {
+    var fields = parseProtoFields(bytes);
+    if (!fields) return false;
+
+    var hasFirst = false;
+    var hasSecond = false;
+
+    for (var i = 0; i < fields.length; i += 1) {
+      var field = fields[i];
+      if (field.wire !== 0) continue;
+      if (field.field === 1 && field.value === first) hasFirst = true;
+      if (field.field === 2 && field.value === second) hasSecond = true;
+    }
+
+    return hasFirst && hasSecond;
+  }
+
+  function findNestedScalarPair(bytes, depth, first, second) {
+    if (depth > MAX_PROTO_DEPTH) return false;
+
+    var fields = parseProtoFields(bytes);
+    if (!fields) return false;
+
+    for (var i = 0; i < fields.length; i += 1) {
+      var field = fields[i];
+      if (field.wire !== 2 || !field.bytes) continue;
+      if (messageHasScalarPair(field.bytes, first, second)) return true;
+      if (findNestedScalarPair(field.bytes, depth + 1, first, second)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  function hasPodcastChipSignature(params) {
+    var bytes = base64ToBytes(params);
+    if (!bytes || bytes.length === 0) return false;
+    return findNestedScalarPair(bytes, 0, 12, 3);
+  }
+
+  function unwrapRenderer(data, key) {
+    if (!data || typeof data !== 'object') return null;
+    if (data[key] && typeof data[key] === 'object') return data[key];
+    return data;
+  }
+
+  function isPodcastChipData(data) {
+    var chip = unwrapRenderer(data, 'chipCloudChipRenderer');
+    if (!chip) return false;
+
+    var browseEndpoint =
+      chip.navigationEndpoint && chip.navigationEndpoint.browseEndpoint;
+    if (!browseEndpoint || typeof browseEndpoint !== 'object') return false;
+
+    if (browseEndpoint.browseId === 'FEmusic_podcasts') return true;
+    if (browseEndpoint.browseId !== 'FEmusic_home') return false;
+
+    return hasPodcastChipSignature(browseEndpoint.params);
+  }
+
+  function isEpisodesForLaterGuideData(data) {
+    var guide = unwrapRenderer(data, 'guideEntryRenderer');
+    if (!guide) return false;
+
+    var browseEndpoint =
+      guide.navigationEndpoint && guide.navigationEndpoint.browseEndpoint;
+    var browseId = browseEndpoint && browseEndpoint.browseId;
+    var guideEntryId =
+      guide.entryData &&
+      guide.entryData.guideEntryData &&
+      guide.entryData.guideEntryData.guideEntryId;
+
+    return browseId === 'VLSE' || browseId === 'SE' || guideEntryId === 'SE';
   }
 
   function decodeJsString(raw) {
@@ -438,11 +526,9 @@
     isNonMusicVideo: isNonMusicVideo,
     isNonMusicPlaylist: isNonMusicPlaylist,
     classifyHref: classifyHref,
-    normalizeText: normalizeText,
-    isPodcastLabel: isPodcastLabel,
-    isEpisodeLabel: isEpisodeLabel,
-    isPodcastChipText: isPodcastChipText,
-    isEpisodesForLaterText: isEpisodesForLaterText,
+    hasPodcastChipSignature: hasPodcastChipSignature,
+    isPodcastChipData: isPodcastChipData,
+    isEpisodesForLaterGuideData: isEpisodesForLaterGuideData,
     extractInitialDataFromScriptText: extractInitialDataFromScriptText,
     extractInitialDataFromHtml: extractInitialDataFromHtml,
     getEarlyCssIds: getEarlyCssIds,
@@ -451,6 +537,9 @@
       PAGE_TYPE_NON_MUSIC_TRACK: PAGE_TYPE_NON_MUSIC_TRACK,
       VIDEO_TYPE_PODCAST_EPISODE: VIDEO_TYPE_PODCAST_EPISODE,
       MUSIC_VIDEO_TYPES: MUSIC_VIDEO_TYPES,
+      COMPONENT_ATTR: COMPONENT_ATTR,
+      COMPONENT_PODCAST_CHIP: COMPONENT_PODCAST_CHIP,
+      COMPONENT_EPISODES_FOR_LATER: COMPONENT_EPISODES_FOR_LATER,
     },
   };
 });

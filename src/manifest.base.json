@@ -19,7 +19,7 @@
     },
     {
       "matches": ["https://music.youtube.com/*"],
-      "js": ["page.js"],
+      "js": ["classifier.js", "page.js"],
       "run_at": "document_start",
       "world": "MAIN"
     }

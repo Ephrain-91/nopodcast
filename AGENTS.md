@@ -20,15 +20,17 @@ podcasts and non-music audio on `music.youtube.com`. Plain JS, no framework.
 
 ## Architecture
 
-- `src/classifier.js` — UMD, DOM-free. Parses `YTMUSIC_INITIAL_DATA`/browse JSON
-  and builds ID sets. Tests `require()` it; keep the Node export.
+- `src/classifier.js` — UMD, DOM-free. Parses `YTMUSIC_INITIAL_DATA`/browse JSON,
+  builds ID sets, and classifies component renderer data (podcast chip params,
+  `VLSE`/`SE` guide entry). Tests `require()` it; keep the Node export.
 - `src/content.js` — isolated-world DOM filter. Hides with `.nopodcast-hidden` /
   `data-nopodcast-hidden` (never removes nodes), uses `MutationObserver` +
-  `requestAnimationFrame`, prunes empty shelves, hides the podcast chip/guide
-  entry.
+  `requestAnimationFrame`, prunes empty shelves, and hides chips/guide entries
+  only when `page.js` marked them with `data-nopodcast-component`.
 - `src/page.js` — MAIN-world bridge. Reads `window.ytcfg` / `ytInitialData`,
-  passively patches `fetch` for `youtubei/v1/(browse|next|search|guide)`, and
-  sends `nopodcast:data` string events to `content.js`. No service
+  passively patches `fetch` for `youtubei/v1/(browse|next|search|guide)`, sends
+  `nopodcast:data` string events to `content.js`, and reads component
+  `element.data` to mark non-music chips/guide entries. No service
   worker/background by design.
 - `src/styles.css` — early `:has(a[href^="podcast/"])` rules.
 - `scripts/build.mjs` — merges `manifest.base.json` with the browser manifest,
@@ -36,27 +38,31 @@ podcasts and non-music audio on `music.youtube.com`. Plain JS, no framework.
 
 ## Non-obvious constraints
 
-- **Firefox globals**: in content scripts `window` is the page window and
-  `globalThis` is the script sandbox. `classifier.js` assigns to `globalThis`;
-  `content.js` must read `globalThis.NoPodcastClassifier` first (fallback
-  `window`). Chrome hides this difference.
+- **Firefox globals**: in isolated content scripts `window` is the page window
+  and `globalThis` is the script sandbox. `classifier.js` assigns to
+  `globalThis`; `content.js` and `page.js` must read
+  `globalThis.NoPodcastClassifier` first (fallback `window`). Chrome hides this
+  difference. `classifier.js` is loaded before `page.js` in the `MAIN` world so
+  the component classifiers are available there.
 - **Never edit `dist/`**; it is generated and gitignored. Edit `src/` and
   rebuild.
 - **Version lives only in `package.json`**; the build injects it into both
   manifests. Do not hand-edit manifest versions.
-- **Manifests are split**: base + per-browser. `page.js` must stay
-  `world: "MAIN"`. Chrome needs 111+; Firefox 140+ for
-  `data_collection_permissions`. The Firefox ID is
+- **Manifests are split**: base + per-browser. The `MAIN` entry must load
+  `classifier.js` before `page.js` and stay `world: "MAIN"`. Chrome needs 111+;
+  Firefox 140+ for `data_collection_permissions`. The Firefox ID is
   `nopodcast@ephrain-91.github.io`; do not change it after publishing.
-- **Classification is metadata-first**: `podcast/` links, `MPSP...`/`MPED...`
-  browse IDs, `MUSIC_PAGE_TYPE_*` and `MUSIC_VIDEO_TYPE_*`. Preserve `OMV`,
-  `UGC`, `ATV`. Visible labels are only fallback; never hide a song because its
-  title contains "podcast"/"entrevista".
-- **UI-label rules**: the "Episodes for later" guide entry is identified by its
-  `VLSE`/`SE` endpoint and its title is read from the page data; the hardcoded
-  labels are only a fallback. The podcast chip is the one remaining exact-label
-  rule: its DOM node exposes no endpoint, so a translated label leaves the chip
-  visible.
+- **Classification is metadata-only**: `podcast/` links, `MPSP...`/`MPED...`
+  browse IDs, `MUSIC_PAGE_TYPE_*`, `MUSIC_VIDEO_TYPE_*`, the podcast chip
+  protobuf signature, and the `VLSE`/`SE` guide endpoint. Preserve `OMV`, `UGC`,
+  `ATV`. Never read visible text, titles, subtitles, or labels; a card with no
+  recognizable metadata stays visible.
+- **Component rules**: the podcast chip is recognized from
+  `element.data.navigationEndpoint.browseEndpoint` (`FEmusic_podcasts`, or
+  `FEmusic_home` with the protobuf record `{1: 12, 2: 3}`). The "Episodes for
+  later" guide entry is recognized by `VLSE`/`SE`. Both are marked by `page.js`
+  in the `MAIN` world with `data-nopodcast-component`; `content.js` only reads
+  that marker. Unknown or malformed data fails open.
 - **Shelf rules**: a shelf is hidden only when all its items are hidden; there
   is no title-based shelf rule. Hide `ytmusic-carousel-shelf-renderer`, not the
   parent `ytmusic-section-list-renderer` (it contains all shelves).
@@ -65,7 +71,8 @@ podcasts and non-music audio on `music.youtube.com`. Plain JS, no framework.
 - **Firefox reload order**: after `npm run build` and reloading the temporary
   add-on, reload the YouTube Music tab (`Ctrl+Shift+R`); content scripts are not
   injected into already-open tabs.
-- **Tests are classifier-only**: `npm test` does not exercise `content.js`/DOM
+- **Tests are classifier-only**: `npm test` covers the JSON classifiers and the
+  pure component helpers, but does not exercise `content.js`, `page.js`, or DOM
   filtering. Validate with `tests/fixtures/ytmusic-home.html` (sanitized, ~2 MB)
   or live YouTube Music. The raw capture `youtubeMusicStartpage.html` is
   gitignored; regenerate the fixture with
