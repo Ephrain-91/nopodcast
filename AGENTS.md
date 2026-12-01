@@ -14,7 +14,9 @@ podcasts and non-music audio on `music.youtube.com`. Plain JS, no framework.
 - `npm run build` — cleans `dist/` and generates `dist/chrome` + `dist/firefox`.
 - `npm run package` — build plus `dist/nopodcast-chrome.zip` and
   `dist/nopodcast-firefox.xpi`.
-- `node --check src/*.js` — quick syntax check; there is no lint/typecheck.
+- `for f in src/*.js; do node --check "$f"; done` — quick syntax check; there
+  is no lint/typecheck. `node --check src/*.js` is a trap: Node checks only the
+  first file and silently ignores the rest.
 - Node >= 20. No runtime dependencies; keep the build dependency-free (the ZIP
   writer is in `scripts/build.mjs`).
 
