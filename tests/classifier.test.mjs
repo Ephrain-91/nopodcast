@@ -47,23 +47,123 @@ function guideData(browseId, guideEntryId) {
   };
 }
 
-function findFirstChip(value) {
-  if (!value || typeof value !== 'object') return null;
-  if (value.chipCloudChipRenderer) return value.chipCloudChipRenderer;
+function findChips(value, out = []) {
+  if (!value || typeof value !== 'object') return out;
+  if (value.chipCloudChipRenderer) {
+    out.push(value.chipCloudChipRenderer);
+    return out;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) findChips(item, out);
+    return out;
+  }
+  for (const child of Object.values(value)) findChips(child, out);
+  return out;
+}
+
+// Derives the IDs that the fixture should hide or keep from its own metadata
+// (page type, music video type and browseId prefixes), with a traversal that is
+// independent from the classifier. The tests assert the rule instead of the
+// synthetic IDs produced by the sanitizer, so regenerating the fixture from a
+// new capture no longer breaks them.
+function addBrowseVariants(set, id) {
+  if (typeof id !== 'string' || !id) return;
+  const value =
+    id.startsWith('MPED') || id.startsWith('MPSP') ? id.slice(4) : id;
+  if (value) set.add(value);
+}
+
+function scanExpectations(
+  value,
+  acc = {
+    hiddenVideos: new Set(),
+    keptVideos: new Set(),
+    hiddenPlaylists: new Set(),
+    mixes: new Set(),
+    channels: new Set(),
+  }
+) {
+  if (!value || typeof value !== 'object') return acc;
 
   if (Array.isArray(value)) {
-    for (const item of value) {
-      const found = findFirstChip(item);
-      if (found) return found;
-    }
-    return null;
+    for (const child of value) scanExpectations(child, acc);
+    return acc;
   }
 
-  for (const child of Object.values(value)) {
-    const found = findFirstChip(child);
-    if (found) return found;
+  const browseEndpoint = value.browseEndpoint;
+  if (browseEndpoint && typeof browseEndpoint === 'object') {
+    const config =
+      browseEndpoint.browseEndpointContextSupportedConfigs &&
+      browseEndpoint.browseEndpointContextSupportedConfigs
+        .browseEndpointContextMusicConfig;
+    const pageType = config && config.pageType;
+    const browseId = browseEndpoint.browseId;
+
+    if (pageType === 'MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE') {
+      addBrowseVariants(acc.hiddenPlaylists, browseId);
+    }
+    if (pageType === 'MUSIC_PAGE_TYPE_NON_MUSIC_AUDIO_TRACK_PAGE') {
+      addBrowseVariants(acc.hiddenVideos, browseId);
+    }
+    if (typeof browseId === 'string') {
+      if (browseId.startsWith('MPSP')) {
+        addBrowseVariants(acc.hiddenPlaylists, browseId);
+      }
+      if (browseId.startsWith('MPED')) {
+        addBrowseVariants(acc.hiddenVideos, browseId);
+      }
+      if (browseId.startsWith('UC') && browseId.length === 24) {
+        acc.channels.add(browseId);
+      }
+    }
   }
-  return null;
+
+  const watchEndpoint = value.watchEndpoint;
+  if (watchEndpoint && typeof watchEndpoint === 'object') {
+    const config =
+      watchEndpoint.watchEndpointMusicSupportedConfigs &&
+      watchEndpoint.watchEndpointMusicSupportedConfigs.watchEndpointMusicConfig;
+    const videoType = config && config.musicVideoType;
+    const videoId = watchEndpoint.videoId;
+
+    if (videoType === 'MUSIC_VIDEO_TYPE_PODCAST_EPISODE') {
+      addBrowseVariants(acc.hiddenVideos, videoId);
+    } else if (
+      videoType === 'MUSIC_VIDEO_TYPE_OMV' ||
+      videoType === 'MUSIC_VIDEO_TYPE_UGC' ||
+      videoType === 'MUSIC_VIDEO_TYPE_ATV'
+    ) {
+      if (videoId) acc.keptVideos.add(videoId);
+    }
+  }
+
+  if (typeof value.playlistId === 'string' && value.playlistId.startsWith('RD')) {
+    acc.mixes.add(value.playlistId);
+  }
+
+  for (const child of Object.values(value)) scanExpectations(child, acc);
+  return acc;
+}
+
+const expected = scanExpectations(initialData);
+const hiddenVideoIds = [...expected.hiddenVideos].filter(
+  (id) => !expected.keptVideos.has(id)
+);
+
+// Replaces the visible text with a sentinel while keeping the structure, to
+// prove that the classifier never reads titles or labels.
+function scrambleVisibleText(value) {
+  if (Array.isArray(value)) return value.map(scrambleVisibleText);
+  if (!value || typeof value !== 'object') return value;
+  const out = {};
+  for (const key of Object.keys(value)) {
+    if ((key === 'text' || key === 'label') && typeof value[key] === 'string') {
+      out[key] = 'texto irrelevante';
+    } else {
+      out[key] = scrambleVisibleText(value[key]);
+    }
+  }
+  return out;
 }
 
 test('extrae los bloques de YTMUSIC_INITIAL_DATA del HTML', () => {
@@ -72,79 +172,75 @@ test('extrae los bloques de YTMUSIC_INITIAL_DATA del HTML', () => {
 });
 
 test('clasifica episodios y pistas de audio no musical', () => {
-  assert.equal(Classifier.isNonMusicVideo(index, '7S2EqU5dl6b'), true);
-  assert.equal(Classifier.isNonMusicVideo(index, 'IDiomWBE7H3'), true);
-  assert.equal(Classifier.isNonMusicVideo(index, 'LAAuVBp7zSg'), true);
-  assert.equal(Classifier.isNonMusicVideo(index, 'nI83FHTQw0j'), true);
-  assert.equal(Classifier.isNonMusicVideo(index, 'iJjGXPqJvBG'), true);
-  assert.equal(Classifier.isNonMusicVideo(index, 'bJBrez_ZJuH'), true);
-  assert.equal(Classifier.isNonMusicVideo(index, '-zW6f-GSqKi'), true);
+  assert.ok(hiddenVideoIds.length > 0);
+  for (const id of hiddenVideoIds) {
+    assert.equal(Classifier.isNonMusicVideo(index, id), true, id);
+  }
 });
 
 test('conserva canciones y videoclips musicales', () => {
-  assert.equal(Classifier.isNonMusicVideo(index, 'Ls5hbU7gGIv'), false);
-  assert.equal(index.allowedVideoIds.has('Ls5hbU7gGIv'), true);
-  assert.equal(index.allowedVideoIds.has('ppHXpOfeABN'), true);
-  assert.equal(Classifier.isNonMusicVideo(index, 'ppHXpOfeABN'), false);
+  assert.ok(expected.keptVideos.size > 0);
+  for (const id of expected.keptVideos) {
+    assert.equal(index.allowedVideoIds.has(id), true, id);
+    assert.equal(Classifier.isNonMusicVideo(index, id), false, id);
+  }
 });
 
 test('clasifica programas de pódcast y conserva mixes', () => {
-  assert.equal(
-    Classifier.isNonMusicPlaylist(index, 'PLAwLA-bhKXHjYhWx8MPXw8q1Z1lFGK9Kb'),
-    true
-  );
-  assert.equal(
-    Classifier.isNonMusicPlaylist(index, 'PLENrmJe5Z0y3yZbCeYo05j2eZOHKlA0xt'),
-    true
-  );
-  assert.equal(
-    index.podcastShowIds.has('MPSPPLAwLA-bhKXHjYhWx8MPXw8q1Z1lFGK9Kb'),
-    true
-  );
-  assert.equal(
-    Classifier.isNonMusicPlaylist(index, 'RDYNaG1Fq1MWfE_A1JH73C'),
-    false
-  );
+  assert.ok(expected.hiddenPlaylists.size > 0);
+  for (const id of expected.hiddenPlaylists) {
+    assert.equal(Classifier.isNonMusicPlaylist(index, id), true, id);
+  }
   assert.equal(Classifier.isNonMusicPlaylist(index, 'SE'), true);
+
+  assert.ok(expected.mixes.size > 0);
+  for (const id of expected.mixes) {
+    assert.equal(Classifier.isNonMusicPlaylist(index, id), false, id);
+  }
 });
 
 test('clasifica enlaces del DOM', () => {
+  const episodeId = hiddenVideoIds[0];
+  const songId = [...expected.keptVideos][0];
+  const showId = [...expected.hiddenPlaylists][0];
+  const mixId = [...expected.mixes][0];
+  const channelId = [...expected.channels][0];
+
+  assert.ok(episodeId && songId && showId && mixId && channelId);
+
   assert.equal(
-    Classifier.classifyHref(index, 'podcast/7S2EqU5dl6b').action,
+    Classifier.classifyHref(index, `podcast/${episodeId}`).action,
     'hide'
   );
   assert.equal(
-    Classifier.classifyHref(index, 'watch?v=7S2EqU5dl6b').action,
+    Classifier.classifyHref(index, `watch?v=${episodeId}`).action,
     'hide'
   );
   assert.equal(
-    Classifier.classifyHref(index, 'watch?v=7S2EqU5dl6b&list=RDAMVM7S2EqU5dl6b')
+    Classifier.classifyHref(index, `watch?v=${episodeId}&list=RDAMVM${episodeId}`)
       .action,
     'hide'
   );
   assert.equal(
-    Classifier.classifyHref(index, 'watch?v=Ls5hbU7gGIv').action,
+    Classifier.classifyHref(index, `watch?v=${songId}`).action,
     'keep'
   );
   assert.equal(
-    Classifier.classifyHref(
-      index,
-      'playlist?list=PLAwLA-bhKXHjYhWx8MPXw8q1Z1lFGK9Kb'
-    ).action,
+    Classifier.classifyHref(index, `playlist?list=${showId}`).action,
     'hide'
   );
   assert.notEqual(
-    Classifier.classifyHref(index, 'playlist?list=RDYNaG1Fq1MWfE_A1JH73C').action,
+    Classifier.classifyHref(index, `playlist?list=${mixId}`).action,
     'hide'
   );
   assert.notEqual(
-    Classifier.classifyHref(index, 'channel/UCPB2TRNxPlYmIBtPiHjjcd3').action,
+    Classifier.classifyHref(index, `channel/${channelId}`).action,
     'hide'
   );
   assert.equal(
     Classifier.classifyHref(
       index,
-      'https://music.youtube.com/podcast/7S2EqU5dl6b?si=abc'
+      `https://music.youtube.com/podcast/${episodeId}?si=abc`
     ).action,
     'hide'
   );
@@ -194,9 +290,9 @@ test('reconoce el chip de pódcasts por su firma y no por la etiqueta', () => {
   assert.equal(Classifier.isPodcastChipData(null), false);
   assert.equal(Classifier.isPodcastChipData({}), false);
 
-  const fixtureChip = findFirstChip(initialData);
-  assert.ok(fixtureChip);
-  assert.equal(Classifier.isPodcastChipData(fixtureChip), true);
+  const fixtureChips = findChips(initialData);
+  assert.ok(fixtureChips.length > 0);
+  assert.ok(fixtureChips.some((chip) => Classifier.isPodcastChipData(chip)));
 });
 
 test('falla de forma segura con params de chip inválidos', () => {
@@ -440,10 +536,24 @@ test('decodifica los escapes de JavaScript del script inicial', () => {
 test('las reglas CSS tempranas no usan IDs demasiado cortos', () => {
   const ids = Classifier.getEarlyCssIds(index);
   assert.equal(ids.has('SE'), false);
-  assert.equal(ids.has('7S2EqU5dl6b'), true);
-  assert.equal(
-    ids.has('PLAwLA-bhKXHjYhWx8MPXw8q1Z1lFGK9Kb'),
-    true
+  assert.ok(hiddenVideoIds.some((id) => ids.has(id)));
+  for (const id of ids) {
+    assert.ok(id.length >= 6, id);
+  }
+  for (const id of index.allowedVideoIds) assert.equal(ids.has(id), false);
+  for (const id of index.allowedPlaylistIds) assert.equal(ids.has(id), false);
+});
+
+test('la clasificación no cambia si se altera el texto visible', () => {
+  const scrambled = Classifier.buildIndex(scrambleVisibleText(initialData));
+  const sorted = (set) => [...set].sort();
+
+  assert.deepEqual(sorted(scrambled.nonMusicTrackIds), sorted(index.nonMusicTrackIds));
+  assert.deepEqual(sorted(scrambled.podcastEpisodeIds), sorted(index.podcastEpisodeIds));
+  assert.deepEqual(sorted(scrambled.podcastShowIds), sorted(index.podcastShowIds));
+  assert.deepEqual(sorted(scrambled.allowedVideoIds), sorted(index.allowedVideoIds));
+  assert.deepEqual(
+    sorted(scrambled.allowedPlaylistIds),
+    sorted(index.allowedPlaylistIds)
   );
-  assert.equal(ids.has('Ls5hbU7gGIv'), false);
 });
