@@ -1,20 +1,24 @@
 #!/usr/bin/env node
 /*
- * Turns a personal YouTube Music home capture into an anonymized test fixture.
+ * Anonymizes a personal YouTube Music home capture into the committed fixture.
+ * This header is the operational reference; for provenance and the privacy
+ * rationale see `tests/fixtures/README.md`.
  *
  * Usage:
  *   node scripts/sanitize-fixture.mjs [input] [output]
  *
- * By default it reads `youtubeMusicStartpage.html` from the repository root and
- * writes `tests/fixtures/ytmusic-home.html`. The input file is not committed:
- * it is kept locally only.
+ * Defaults: reads `youtubeMusicStartpage.html` from the repository root and
+ * writes `tests/fixtures/ytmusic-home.html`. The input is gitignored and kept
+ * locally only; only the output is committed.
  *
- * The cleanup:
- *   - Replaces account and session identifiers.
- *   - Remaps the IDs of every shelf item to synthetic IDs.
- *   - Replaces titles, artists, channels and thumbnails of those items with
- *     generic text, preserving the structure and metadata used by the
- *     classifier.
+ * What it rewrites, mechanically:
+ *   - Account and session identifiers (visitorData, DATASYNC_ID, XSRF_TOKEN,
+ *     profile picture).
+ *   - Every content ID (video, playlist, channel, browse) to a deterministic
+ *     synthetic ID.
+ *   - Titles, artists, channels and thumbnails to generic placeholders.
+ * It preserves the structure and the metadata the classifier reads (pageType,
+ * musicVideoType, podcast/ links, chip params).
  */
 
 import { createHash } from 'node:crypto';
@@ -33,6 +37,20 @@ const outputPath = resolve(root, process.argv[3] || 'tests/fixtures/ytmusic-home
 const PLACEHOLDER_AVATAR = 'https://example.com/avatar.png';
 const PLACEHOLDER_THUMB_PREFIX = 'https://example.com/thumb/';
 
+// Both maps below are written in Spanish, but the anonymization does not depend
+// on the capture language:
+//   - The strings to replace are collected structurally (item titles and
+//     subtitles), so every personal title or artist is replaced regardless of
+//     the page language.
+//   - These maps only decide which short interface labels are left alone. On a
+//     non-Spanish capture some generic labels are not recognized and get
+//     replaced anyway: a cosmetic over-replacement, never a privacy leak.
+//   - TITLE_LABELS is only the replacement text, so the fixture always ends up
+//     with Spanish placeholders even when the input page is in another
+//     language. The classifier ignores visible text, so this is harmless.
+// The only theoretical miss is a personal title that exactly equals one of the
+// words in GENERIC_TITLES, and that risk is slightly higher for a Spanish page,
+// not lower.
 const TITLE_LABELS = {
   show: 'Pódcast de ejemplo',
   episode: 'Episodio de ejemplo',

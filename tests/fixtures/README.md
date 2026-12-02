@@ -1,33 +1,31 @@
 # Fixture de pruebas
 
-`ytmusic-home.html` es una captura de la portada de YouTube Music usada por
-`tests/classifier.test.mjs` para comprobar la clasificación con datos reales.
+`ytmusic-home.html` es la captura de la portada de YouTube Music que usa
+`tests/classifier.test.mjs` para comprobar la clasificación con datos reales. Es
+el único artefacto capturado que se versiona; la captura original no.
 
 ## Origen
 
-- Captura manual de `https://music.youtube.com/` (portada, idioma español,
-  sesión iniciada).
-- Fecha de captura: 15 de noviembre de 2025.
-- La captura original (`youtubeMusicStartpage.html`) no se sube al repositorio;
-  está en `.gitignore` y solo se conserva en local.
+1. Captura manual de `https://music.youtube.com/` (portada, idioma español,
+   sesión iniciada), guardada como `youtubeMusicStartpage.html` en la raíz del
+   repositorio.
+2. Ese archivo se procesa con `node scripts/sanitize-fixture.mjs`, que escribe
+   `tests/fixtures/ytmusic-home.html`.
 
-## Anonimización
+Fecha de captura: 15 de noviembre de 2025. `youtubeMusicStartpage.html` está en
+`.gitignore`: solo se conserva en local y nunca se sube al repositorio.
 
-El fixture se generó con `node scripts/sanitize-fixture.mjs`. El script:
+## Privacidad
 
-- Sustituye `visitorData`, `DATASYNC_ID`, `XSRF_TOKEN` y la foto de perfil por
-  valores ficticios.
-- Remapea los IDs de vídeo, playlist, canal y browse de todos los elementos de
-  las estanterías a IDs sintéticos.
-- Sustituye títulos, artistas, canales y miniaturas de esos elementos por
-  textos genéricos, conservando los metadatos (`pageType`, `musicVideoType`,
-  enlaces `podcast/`) que necesita el clasificador.
-- No conserva títulos ni IDs reales de las tarjetas; solo la estructura y los
-  metadatos.
+El fixture no contiene datos de la cuenta, historial de búsquedas ni nombres de
+usuario. Los IDs de contenido y los textos visibles de las tarjetas son
+sintéticos. Se conservan solo la estructura y los metadatos (`pageType`,
+`musicVideoType`, enlaces `podcast/`, `params` del chip) que necesita el
+clasificador, que nunca lee texto visible. Los IDs sintéticos son deterministas:
+repetir el proceso sobre la misma captura genera los mismos valores.
 
-No contiene datos de la cuenta, historial de búsquedas ni nombres de usuario.
-Los IDs sintéticos son deterministas: si se vuelve a ejecutar el script sobre
-la misma captura, se generan los mismos valores.
+El detalle mecánico de la limpieza está en el encabezado de
+`scripts/sanitize-fixture.mjs`.
 
 ## Regenerar
 
@@ -35,6 +33,6 @@ la misma captura, se generan los mismos valores.
 node scripts/sanitize-fixture.mjs
 ```
 
-Lee `youtubeMusicStartpage.html` de la raíz y escribe
-`tests/fixtures/ytmusic-home.html`. Si cambias la captura, actualiza también
-los IDs que usan los tests.
+No hace falta actualizar los tests: derivan los IDs esperados de los propios
+metadatos del fixture (tipos de página, tipos de vídeo y prefijos de `browseId`),
+no de valores concretos de la captura.

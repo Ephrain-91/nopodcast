@@ -46,7 +46,7 @@ tests/
   classifier.test.mjs      Pruebas del clasificador
   fixtures/
     ytmusic-home.html      Captura anonimizada de la portada
-    README.md              Origen y proceso de anonimización
+    README.md              Origen, privacidad y regeneración del fixture
 ```
 
 ## Desarrollo
@@ -63,8 +63,8 @@ npm run package   # genera dist/nopodcast-chrome.zip y dist/nopodcast-firefox.xp
 ```
 
 Las pruebas usan `tests/fixtures/ytmusic-home.html`, una captura anonimizada de
-la portada. La captura original no se incluye en el repositorio; si necesitas
-regenerar el fixture, consulta `tests/fixtures/README.md`.
+la portada. Para revisar su origen, su privacidad o cómo regenerarla, consulta
+`tests/fixtures/README.md`.
 
 ### Cargar en Chrome o Chromium
 
