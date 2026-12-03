@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title data-i18n="optionsTitle">NoPodcast</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="header">
+        <h1 data-i18n="optionsTitle">NoPodcast</h1>
+        <p class="version">
+          <span data-i18n="versionLabel"></span>
+          <span id="version"></span>
+        </p>
+      </header>
+
+      <section class="card">
+        <h2 data-i18n="debugTitle"></h2>
+
+        <label class="switch">
+          <input type="checkbox" id="debug-enabled" />
+          <span data-i18n="debugEnable"></span>
+        </label>
+        <p class="hint" data-i18n="debugEnableHint"></p>
+
+        <div class="field">
+          <label for="debug-level" data-i18n="debugLevel"></label>
+          <select id="debug-level">
+            <option value="summary" data-i18n="levelSummary"></option>
+            <option value="verbose" data-i18n="levelVerbose"></option>
+          </select>
+        </div>
+
+        <fieldset class="categories" id="debug-categories">
+          <legend data-i18n="debugCategories"></legend>
+          <label class="check">
+            <input type="checkbox" value="fetch" />
+            <span data-i18n="categoryFetch"></span>
+          </label>
+          <label class="check">
+            <input type="checkbox" value="merge" />
+            <span data-i18n="categoryMerge"></span>
+          </label>
+          <label class="check">
+            <input type="checkbox" value="dom" />
+            <span data-i18n="categoryDom"></span>
+          </label>
+          <label class="check">
+            <input type="checkbox" value="css" />
+            <span data-i18n="categoryCss"></span>
+          </label>
+          <label class="check">
+            <input type="checkbox" value="components" />
+            <span data-i18n="categoryComponents"></span>
+          </label>
+          <label class="check">
+            <input type="checkbox" value="scan" />
+            <span data-i18n="categoryScan"></span>
+          </label>
+        </fieldset>
+
+        <p class="hint" data-i18n="debugThresholdHint"></p>
+        <p class="hint" data-i18n="debugPrivacyHint"></p>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="howToTitle"></h2>
+        <p data-i18n="howToBody"></p>
+      </section>
+
+      <footer class="footer">
+        <button type="button" id="reset" data-i18n="resetButton"></button>
+        <span id="status" class="status" role="status"></span>
+      </footer>
+    </main>
+
+    <script src="settings.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

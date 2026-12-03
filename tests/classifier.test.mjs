@@ -557,3 +557,17 @@ test('la clasificación no cambia si se altera el texto visible', () => {
     sorted(index.allowedPlaylistIds)
   );
 });
+
+test('mergeData puede devolver estadísticas de recorrido', () => {
+  const stats = { objects: 0, strings: 0, jsonParsed: 0 };
+  const data = [
+    { path: '/browse', data: JSON.stringify({ title: 'podcast/abc123' }) },
+    { watchEndpoint: { videoId: 'abc123' } },
+  ];
+
+  Classifier.mergeData(Classifier.createIndex(), data, stats);
+
+  assert.ok(stats.objects > 0);
+  assert.ok(stats.strings > 0);
+  assert.equal(stats.jsonParsed, 1);
+});

@@ -1,0 +1,74 @@
+{
+  "extensionName": {
+    "message": "NoPodcast"
+  },
+  "extensionDescription": {
+    "message": "Hide podcasts, episodes, and non-music audio on YouTube Music."
+  },
+  "optionsTitle": {
+    "message": "NoPodcast options"
+  },
+  "debugTitle": {
+    "message": "Diagnostics"
+  },
+  "debugEnable": {
+    "message": "Enable diagnostic logging"
+  },
+  "debugEnableHint": {
+    "message": "While active, the extension records timings and counts. It can affect performance."
+  },
+  "debugLevel": {
+    "message": "Level"
+  },
+  "levelSummary": {
+    "message": "Summary"
+  },
+  "levelVerbose": {
+    "message": "Detailed"
+  },
+  "debugCategories": {
+    "message": "Categories"
+  },
+  "categoryFetch": {
+    "message": "Data (fetch)"
+  },
+  "categoryMerge": {
+    "message": "Merge"
+  },
+  "categoryDom": {
+    "message": "DOM"
+  },
+  "categoryCss": {
+    "message": "CSS"
+  },
+  "categoryComponents": {
+    "message": "Components"
+  },
+  "categoryScan": {
+    "message": "Scan"
+  },
+  "debugThresholdHint": {
+    "message": "Summary mode only logs operations slower than 50 ms."
+  },
+  "debugPrivacyHint": {
+    "message": "Logs include sizes and counts only: no titles, comment text, or identifiers."
+  },
+  "howToTitle": {
+    "message": "How to read the logs"
+  },
+  "howToBody": {
+    "message": "Open the browser console, filter by [NoPodcast], and reload the YouTube Music tab to capture the initial load."
+  },
+  "resetButton": {
+    "message": "Reset"
+  },
+  "statusSaved": {
+    "message": "Saved"
+  },
+  "statusError": {
+    "message": "Could not save"
+  },
+  "versionLabel": {
+    "message": "Version"
+  }
+}

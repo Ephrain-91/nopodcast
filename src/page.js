@@ -16,6 +16,12 @@
     (typeof globalThis !== 'undefined' && globalThis.NoPodcastClassifier) ||
     (typeof window !== 'undefined' && window.NoPodcastClassifier);
 
+  var DebugFactory =
+    (typeof globalThis !== 'undefined' && globalThis.NoPodcastDebug) ||
+    (typeof window !== 'undefined' && window.NoPodcastDebug);
+
+  var debug = DebugFactory ? DebugFactory.create({ world: 'page' }) : null;
+
   var DATA_EVENT = 'nopodcast:data';
   var REQUEST_EVENT = 'nopodcast:request';
   var INSPECT_EVENT = 'nopodcast:inspect';
@@ -62,15 +68,27 @@
   function publish(sources, force) {
     if (!sources || sources.length === 0) return;
 
+    var endStringify = debug ? debug.start('fetch', 'stringify') : null;
     var payload;
     try {
       payload = JSON.stringify(sources);
     } catch (error) {
+      if (endStringify) endStringify({ ok: 0 });
       return;
     }
 
+    if (endStringify) {
+      endStringify({ bytes: payload.length, sources: sources.length });
+    }
+
     if (!force && payload === lastPayload) return;
-    if (!isRelevant(payload)) return;
+
+    var endFilter = debug ? debug.start('fetch', 'filter') : null;
+    var relevant = isRelevant(payload);
+    if (endFilter) {
+      endFilter({ bytes: payload.length, relevant: relevant ? 1 : 0 });
+    }
+    if (!relevant) return;
 
     lastPayload = payload;
 
@@ -87,15 +105,18 @@
     if (!source || typeof source !== 'object') return;
     cachedSources.push(source);
     if (cachedSources.length > MAX_CACHED_SOURCES) cachedSources.shift();
+    if (debug) debug.count('fetch', 'remembered');
   }
 
   function collect() {
+    var end = debug ? debug.start('fetch', 'collect') : null;
     var sources = [];
     var initial = getInitialData();
     if (initial) sources.push(initial);
     for (var i = 0; i < cachedSources.length; i += 1) {
       sources.push(cachedSources[i]);
     }
+    if (end) end({ sources: sources.length });
     return sources;
   }
 
@@ -169,19 +190,31 @@
     var scope = root || document;
     if (!scope) return;
 
+    var end = debug ? debug.start('components', 'inspect') : null;
+    var count = 0;
+
     if (scope.nodeType === 1 && scope.matches(COMPONENT_SELECTOR)) {
       markComponent(scope);
+      count += 1;
     }
 
-    if (!scope.querySelectorAll) return;
+    if (!scope.querySelectorAll) {
+      if (end) end({ components: count });
+      return;
+    }
 
     var components = scope.querySelectorAll(COMPONENT_SELECTOR);
     for (var i = 0; i < components.length; i += 1) {
       markComponent(components[i]);
     }
+    count += components.length;
+
+    if (end) end({ components: count });
   }
 
   function handleEvent(event) {
+    if (debug) debug.count('fetch', 'events');
+
     var detail = event && event.detail;
 
     if (detail && typeof detail === 'object') {
@@ -223,25 +256,42 @@
       try {
         var input = args[0];
         var url = typeof input === 'string' ? input : input && input.url;
+        var match =
+          url && /\/youtubei\/v1\/(browse|next|search|guide)/.exec(url);
 
-        if (
-          url &&
-          /\/youtubei\/v1\/(browse|next|search|guide)/.test(url)
-        ) {
+        if (match) {
+          var kind = match[1];
+          if (debug) debug.count('fetch', 'intercepted');
+
           return promise.then(function (response) {
             try {
               if (response && response.ok) {
-                response
-                  .clone()
-                  .json()
-                  .then(function (data) {
-                    remember(data);
-                    publish([data]);
-                    inspectComponents(document);
-                  })
-                  .catch(function () {
-                    // Not JSON or body already consumed.
-                  });
+                var end = debug ? debug.start('fetch', 'consume') : null;
+                var bytes = 0;
+
+                try {
+                  bytes =
+                    parseInt(response.headers.get('content-length'), 10) || 0;
+                } catch (error) {
+                  bytes = 0;
+                }
+
+                try {
+                  response
+                    .clone()
+                    .json()
+                    .then(function (data) {
+                      if (end) end({ bytes: bytes, kind: kind });
+                      remember(data);
+                      publish([data]);
+                      inspectComponents(document);
+                    })
+                    .catch(function () {
+                      if (end) end({ bytes: bytes, kind: kind, ok: 0 });
+                    });
+                } catch (error) {
+                  if (end) end({ bytes: bytes, kind: kind, ok: 0 });
+                }
               }
             } catch (error) {
               // Ignore cloning errors.
@@ -276,6 +326,20 @@
     true
   );
 
+  window.addEventListener(
+    'nopodcast:settings',
+    function (event) {
+      if (typeof event.detail !== 'string' || !debug) return;
+      try {
+        var next = JSON.parse(event.detail);
+        if (next && next.debug) debug.configure(next.debug);
+      } catch (error) {
+        // Ignore malformed settings.
+      }
+    },
+    true
+  );
+
   var navigationEvents = [
     'yt-navigate-start',
     'yt-navigate-finish',
@@ -288,6 +352,12 @@
 
   patchFetch();
   inspectComponents(document);
+
+  try {
+    window.dispatchEvent(new CustomEvent('nopodcast:settings-request'));
+  } catch (error) {
+    // The isolated-world bridge is optional.
+  }
 
   // ytcfg is created by an inline script, which may run after this script.
   var attempts = 0;

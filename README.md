@@ -28,6 +28,28 @@ clasificación usa únicamente metadatos y endpoints. Si una tarjeta no expone
 metadatos reconocibles, permanece visible aunque su texto mencione “podcast” o
 “entrevista”.
 
+## Opciones y diagnóstico
+
+La página de opciones se abre desde los detalles de la extensión (en Chrome,
+**Extensiones → NoPodcast → Detalles → Opciones**; en Firefox,
+**Complementos → NoPodcast → Preferencias**). La interfaz está disponible en
+inglés y español según el idioma del navegador.
+
+La sección **Diagnóstico** permite activar un registro local de tiempos y
+conteos para investigar problemas de rendimiento:
+
+- **Resumen** (predeterminado): registra solo las operaciones que superan los
+  50 ms y un resumen periódico.
+- **Detallado**: registra cada operación. Puede afectar las mediciones por el
+  costo de la propia consola.
+
+Los registros aparecen en la consola del navegador con el prefijo
+`[NoPodcast]`. Incluyen tamaños, conteos y distribución por prefijo de IDs; no
+incluyen títulos, texto de comentarios ni identificadores. Para capturar la
+carga inicial hay que recargar la pestaña después de activar el diagnóstico.
+Las preferencias se guardan localmente con `storage.local` y no se sincronizan
+ni se envían.
+
 ## Estructura
 
 ```text
@@ -36,14 +58,21 @@ src/
   manifest.chrome.json     Particularidades de Chrome
   manifest.firefox.json    ID de Gecko y requisitos de Firefox
   classifier.js            Clasificación a partir de metadatos, enlaces y componentes
+  settings.js              Preferencias, normalización y almacenamiento
+  debug.js                 Registro de diagnóstico y agregación de métricas
   content.js               Filtrado del DOM y observador de cambios
   page.js                  Puente en el mundo MAIN; lee datos y marca componentes
+  options.html/css/js      Página de opciones
+  _locales/                Textos de la interfaz (inglés y español)
   styles.css               Reglas de ocultación temprana
 scripts/
   build.mjs                Genera las carpetas y los paquetes
   sanitize-fixture.mjs     Anonimiza la captura usada en las pruebas
 tests/
   classifier.test.mjs      Pruebas del clasificador
+  settings.test.mjs        Pruebas de preferencias y almacenamiento
+  debug.test.mjs           Pruebas del registro de diagnóstico
+  locales.test.mjs         Paridad de traducciones y claves del manifiesto
   fixtures/
     ytmusic-home.html      Captura anonimizada de la portada
     README.md              Origen, privacidad y regeneración del fixture

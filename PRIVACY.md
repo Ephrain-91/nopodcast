@@ -12,6 +12,12 @@ La extensión lee los datos que YouTube Music ya cargó en la página
 para ocultar pódcasts y audio no musical. Esa información no sale del
 navegador.
 
+Las preferencias (por ejemplo, el registro de diagnóstico) se guardan
+localmente con `storage.local`. No se sincronizan, no salen del equipo y no
+contienen datos de navegación. El registro de diagnóstico, cuando está activo,
+solo escribe tamaños y conteos en la consola local; no incluye títulos, texto
+de comentarios ni identificadores.
+
 Para Firefox, el manifiesto declara:
 
 ```json

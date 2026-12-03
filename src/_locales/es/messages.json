@@ -1,0 +1,74 @@
+{
+  "extensionName": {
+    "message": "NoPodcast"
+  },
+  "extensionDescription": {
+    "message": "Oculta pódcasts, episodios y audio no musical en YouTube Music."
+  },
+  "optionsTitle": {
+    "message": "Opciones de NoPodcast"
+  },
+  "debugTitle": {
+    "message": "Diagnóstico"
+  },
+  "debugEnable": {
+    "message": "Activar registro de diagnóstico"
+  },
+  "debugEnableHint": {
+    "message": "Mientras está activo, la extensión registra tiempos y conteos. Puede afectar el rendimiento."
+  },
+  "debugLevel": {
+    "message": "Nivel"
+  },
+  "levelSummary": {
+    "message": "Resumen"
+  },
+  "levelVerbose": {
+    "message": "Detallado"
+  },
+  "debugCategories": {
+    "message": "Categorías"
+  },
+  "categoryFetch": {
+    "message": "Datos (fetch)"
+  },
+  "categoryMerge": {
+    "message": "Fusión"
+  },
+  "categoryDom": {
+    "message": "DOM"
+  },
+  "categoryCss": {
+    "message": "CSS"
+  },
+  "categoryComponents": {
+    "message": "Componentes"
+  },
+  "categoryScan": {
+    "message": "Escaneo"
+  },
+  "debugThresholdHint": {
+    "message": "El modo Resumen solo registra las operaciones que superan los 50 ms."
+  },
+  "debugPrivacyHint": {
+    "message": "Los registros incluyen solo tamaños y conteos: ni títulos, ni texto de comentarios, ni identificadores."
+  },
+  "howToTitle": {
+    "message": "Cómo leer los registros"
+  },
+  "howToBody": {
+    "message": "Abre la consola del navegador, filtra por [NoPodcast] y recarga la pestaña de YouTube Music para capturar la carga inicial."
+  },
+  "resetButton": {
+    "message": "Restablecer"
+  },
+  "statusSaved": {
+    "message": "Guardado"
+  },
+  "statusError": {
+    "message": "No se pudo guardar"
+  },
+  "versionLabel": {
+    "message": "Versión"
+  }
+}

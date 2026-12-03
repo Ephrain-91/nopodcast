@@ -78,13 +78,28 @@ async function buildBrowser(name, specificManifest) {
     `${JSON.stringify(manifest, null, 2)}\n`
   );
 
-  for (const file of ['classifier.js', 'content.js', 'page.js', 'styles.css']) {
+  for (const file of [
+    'classifier.js',
+    'settings.js',
+    'debug.js',
+    'content.js',
+    'page.js',
+    'styles.css',
+    'options.html',
+    'options.css',
+    'options.js',
+  ]) {
     await copyFile(join(srcDir, file), join(outDir, file));
   }
 
   const iconsDir = join(srcDir, 'icons');
   if (existsSync(iconsDir)) {
     await cp(iconsDir, join(outDir, 'icons'), { recursive: true });
+  }
+
+  const localesDir = join(srcDir, '_locales');
+  if (existsSync(localesDir)) {
+    await cp(localesDir, join(outDir, '_locales'), { recursive: true });
   }
 
   return outDir;

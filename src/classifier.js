@@ -136,7 +136,7 @@
     if (match) addPodcastEpisode(index, match[1]);
   }
 
-  function mergeData(index, data) {
+  function mergeData(index, data, stats) {
     if (!index) index = createIndex();
     if (!data) return index;
 
@@ -148,6 +148,8 @@
       if (!value || typeof value !== 'object') continue;
       if (seen.has(value)) continue;
       seen.add(value);
+
+      if (stats) stats.objects = (stats.objects || 0) + 1;
 
       if (Array.isArray(value)) {
         for (var i = 0; i < value.length; i += 1) stack.push(value[i]);
@@ -163,6 +165,7 @@
       if (typeof value.data === 'string' && (value.path || value.params)) {
         try {
           stack.push(JSON.parse(value.data));
+          if (stats) stats.jsonParsed = (stats.jsonParsed || 0) + 1;
         } catch (error) {
           // Not a JSON payload; ignore it.
         }
@@ -174,6 +177,7 @@
         if (child && typeof child === 'object') {
           stack.push(child);
         } else if (typeof child === 'string') {
+          if (stats) stats.strings = (stats.strings || 0) + 1;
           processString(child, index);
         }
       }

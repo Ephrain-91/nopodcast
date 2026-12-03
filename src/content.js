@@ -21,6 +21,17 @@
     return;
   }
 
+  var Settings =
+    (typeof globalThis !== 'undefined' && globalThis.NoPodcastSettings) ||
+    (typeof window !== 'undefined' && window.NoPodcastSettings);
+  var DebugFactory =
+    (typeof globalThis !== 'undefined' && globalThis.NoPodcastDebug) ||
+    (typeof window !== 'undefined' && window.NoPodcastDebug);
+
+  var debug = DebugFactory ? DebugFactory.create({ world: 'content' }) : null;
+  var settings = Settings ? Settings.defaultSettings() : null;
+  var settingsChanged = false;
+
   var HIDDEN_CLASS = 'nopodcast-hidden';
   var HIDDEN_ATTR = 'data-nopodcast-hidden';
 
@@ -61,6 +72,7 @@
   var index = Classifier.createIndex();
   var earlyStyle = null;
   var lastCssKey = '';
+  var lastCssIdCount = null;
   var pendingNodes = new Set();
   var flushScheduled = false;
   var fullScanScheduled = false;
@@ -73,6 +85,73 @@
     } else {
       window.setTimeout(callback, 16);
     }
+  }
+
+  function extensionApi() {
+    if (typeof browser !== 'undefined' && browser && browser.storage) {
+      return browser;
+    }
+    if (typeof chrome !== 'undefined' && chrome && chrome.storage) {
+      return chrome;
+    }
+    return null;
+  }
+
+  function debugStart(category, label) {
+    return debug ? debug.start(category, label) : null;
+  }
+
+  function debugCount(category, name, amount) {
+    if (debug) debug.count(category, name, amount);
+  }
+
+  function broadcastSettings(next) {
+    if (!next) return;
+    try {
+      window.dispatchEvent(
+        new CustomEvent('nopodcast:settings', {
+          detail: JSON.stringify(next),
+        })
+      );
+    } catch (error) {
+      // The MAIN-world bridge is optional.
+    }
+  }
+
+  function applySettings(next) {
+    settings = next;
+    if (debug) debug.configure(next.debug);
+    broadcastSettings(next);
+  }
+
+  function loadSettings() {
+    if (!Settings) return;
+
+    var api = extensionApi();
+    if (!api) return;
+
+    Settings.load(api)
+      .then(function (next) {
+        if (!settingsChanged) applySettings(next);
+      })
+      .catch(function () {
+        // Keep the defaults.
+      });
+  }
+
+  function watchSettings() {
+    if (!Settings) return;
+
+    var api = extensionApi();
+    if (!api || !api.storage || !api.storage.onChanged) return;
+
+    api.storage.onChanged.addListener(function (changes, area) {
+      if (area !== 'local' || !changes || !changes[Settings.STORAGE_KEY]) {
+        return;
+      }
+      settingsChanged = true;
+      applySettings(Settings.normalize(changes[Settings.STORAGE_KEY].newValue));
+    });
   }
 
   function isHidden(element) {
@@ -126,16 +205,26 @@
     var scope = root || document;
     if (!scope) return;
 
+    var end = debugStart('components', 'sync');
+    var count = 0;
+
     if (scope.nodeType === 1 && scope.matches(COMPONENT_SELECTOR)) {
       syncComponent(scope);
+      count += 1;
     }
 
-    if (!scope.querySelectorAll) return;
+    if (!scope.querySelectorAll) {
+      if (end) end({ components: count });
+      return;
+    }
 
     var components = scope.querySelectorAll(COMPONENT_SELECTOR);
     for (var i = 0; i < components.length; i += 1) {
       syncComponent(components[i]);
     }
+    count += components.length;
+
+    if (end) end({ components: count });
   }
 
   function requestComponentInspection() {
@@ -200,14 +289,21 @@
   function pruneShelves(root) {
     if (!root) return;
 
+    var end = debugStart('dom', 'prune');
+    var count = 0;
+
     if (root.nodeType === 1 && root.matches(SHELF_SELECTOR)) {
       pruneShelf(root);
+      count += 1;
     }
 
     if (root.querySelectorAll) {
       var shelves = root.querySelectorAll(SHELF_SELECTOR);
       for (var i = 0; i < shelves.length; i += 1) pruneShelf(shelves[i]);
+      count += shelves.length;
     }
+
+    if (end) end({ shelves: count });
   }
 
   function processNode(node) {
@@ -257,8 +353,11 @@
     flushScheduled = false;
     if (pendingNodes.size === 0) return;
 
+    var endFlush = debugStart('dom', 'flush');
     var allNodes = Array.from(pendingNodes);
     pendingNodes.clear();
+
+    var endFilter = debugStart('dom', 'filter');
 
     // If a container and one of its children were both added in the same
     // batch, processing the container already covers the child.
@@ -272,7 +371,11 @@
       });
     });
 
+    if (endFilter) endFilter({ nodes: allNodes.length });
+
+    var endProcess = debugStart('dom', 'process');
     for (var i = 0; i < nodes.length; i += 1) processNode(nodes[i]);
+    if (endProcess) endProcess({ roots: nodes.length });
 
     if (componentsPending) {
       componentsPending = false;
@@ -281,6 +384,9 @@
     }
 
     pruneShelves(document);
+
+    debugCount('dom', 'flushes');
+    if (endFlush) endFlush({ pending: allNodes.length, roots: nodes.length });
   }
 
   function scheduleFlush() {
@@ -290,6 +396,7 @@
   }
 
   function scanAll() {
+    var end = debugStart('scan', 'all');
     var cards = document.querySelectorAll(CARD_SELECTOR);
     for (var i = 0; i < cards.length; i += 1) classifyCard(cards[i]);
 
@@ -297,6 +404,8 @@
     syncPageComponents(document);
 
     pruneShelves(document);
+
+    if (end) end({ cards: cards.length });
   }
 
   function scheduleFullScan() {
@@ -318,10 +427,26 @@
     return earlyStyle;
   }
 
+  function countPrefixes(ids) {
+    var counts = { MPSP: 0, MPED: 0, VL: 0, SE: 0, other: 0 };
+
+    ids.forEach(function (id) {
+      if (id.indexOf('MPSP') === 0) counts.MPSP += 1;
+      else if (id.indexOf('MPED') === 0) counts.MPED += 1;
+      else if (id.indexOf('VL') === 0) counts.VL += 1;
+      else if (id === 'SE') counts.SE += 1;
+      else counts.other += 1;
+    });
+
+    return counts;
+  }
+
   function updateEarlyCss() {
     var ids = Classifier.getEarlyCssIds(index);
     var key = Array.from(ids).sort().join('|');
     if (key === lastCssKey && earlyStyle && earlyStyle.isConnected) return;
+
+    var end = debugStart('css', 'update');
     lastCssKey = key;
 
     var style = ensureEarlyStyle();
@@ -347,6 +472,33 @@
     style.textContent = selectors.length
       ? selectors.join(',\n') + '{display:none!important}'
       : '';
+
+    if (end) {
+      end({
+        ids: ids.size,
+        rules: selectors.length,
+        chars: style.textContent.length,
+      });
+    }
+
+    if (debug && debug.on('css')) {
+      debug.sample('css', 'ids', ids.size);
+      debug.sample(
+        'css',
+        'idsDelta',
+        lastCssIdCount === null ? 0 : ids.size - lastCssIdCount
+      );
+      debug.sample('css', 'rules', selectors.length);
+
+      var prefixes = countPrefixes(ids);
+      for (var name in prefixes) {
+        if (Object.prototype.hasOwnProperty.call(prefixes, name)) {
+          debug.sample('css', 'prefix:' + name, prefixes[name]);
+        }
+      }
+
+      lastCssIdCount = ids.size;
+    }
   }
 
   function onIndexUpdated() {
@@ -354,9 +506,23 @@
     scheduleFullScan();
   }
 
-  function mergePageData(data) {
+  function mergePageData(data, bytes) {
     if (!data) return;
-    Classifier.mergeData(index, data);
+
+    var end = debugStart('merge', 'payload');
+    var stats = end ? { objects: 0, strings: 0, jsonParsed: 0 } : null;
+
+    Classifier.mergeData(index, data, stats);
+
+    if (end) {
+      end({
+        bytes: bytes || 0,
+        objects: stats.objects,
+        strings: stats.strings,
+        jsonParsed: stats.jsonParsed,
+      });
+    }
+
     onIndexUpdated();
   }
 
@@ -366,7 +532,11 @@
     if (text.indexOf('initialData.push') === -1) return;
 
     parsedScripts.add(script);
+
+    var end = debugStart('merge', 'script');
     var data = Classifier.extractInitialDataFromScriptText(text);
+    if (end) end({ blocks: data.length, chars: text.length });
+
     if (data.length) mergePageData(data);
   }
 
@@ -385,10 +555,18 @@
     function (event) {
       if (typeof event.detail !== 'string') return;
       try {
-        mergePageData(JSON.parse(event.detail));
+        mergePageData(JSON.parse(event.detail), event.detail.length);
       } catch (error) {
         // Ignore malformed payloads.
       }
+    },
+    true
+  );
+
+  window.addEventListener(
+    'nopodcast:settings-request',
+    function () {
+      if (settings) broadcastSettings(settings);
     },
     true
   );
@@ -409,18 +587,27 @@
   // ---------------------------------------------------------------------------
 
   var domObserver = new MutationObserver(function (records) {
+    var debugOn = debug ? debug.on('dom') : false;
+    var added = 0;
+
     for (var i = 0; i < records.length; i += 1) {
       var record = records[i];
 
       if (record.type === 'childList') {
         for (var j = 0; j < record.addedNodes.length; j += 1) {
           pendingNodes.add(record.addedNodes[j]);
+          if (debugOn) added += 1;
         }
       } else if (record.type === 'characterData') {
         if (record.target.parentElement) {
           pendingNodes.add(record.target.parentElement);
         }
       }
+    }
+
+    if (debugOn) {
+      debug.count('dom', 'records', records.length);
+      debug.count('dom', 'nodes', added);
     }
 
     scheduleFlush();
@@ -467,6 +654,8 @@
 
   updateEarlyCss();
   startObservers();
+  loadSettings();
+  watchSettings();
 
   if (document.readyState === 'loading') {
     document.addEventListener(
