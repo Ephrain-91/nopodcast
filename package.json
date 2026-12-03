@@ -1,6 +1,6 @@
 {
   "name": "nopodcast",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Extensión para ocultar pódcasts y audio no musical en YouTube Music.",
   "license": "MIT",
