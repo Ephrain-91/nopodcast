@@ -9,3 +9,4 @@ youtubeMusicStartpage.html
 *.log
 .vscode/
 .idea/
+web-ext-artifacts/
