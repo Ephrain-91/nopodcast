@@ -60,6 +60,7 @@ src/
   classifier.js            Clasificación a partir de metadatos, enlaces y componentes
   settings.js              Preferencias, normalización y almacenamiento
   debug.js                 Registro de diagnóstico y agregación de métricas
+  tree.js                  Selección de raíces del DOM sin dependencias
   content.js               Filtrado del DOM y observador de cambios
   page.js                  Puente en el mundo MAIN; lee datos y marca componentes
   options.html/css/js      Página de opciones
@@ -72,6 +73,7 @@ tests/
   classifier.test.mjs      Pruebas del clasificador
   settings.test.mjs        Pruebas de preferencias y almacenamiento
   debug.test.mjs           Pruebas del registro de diagnóstico
+  tree.test.mjs            Pruebas de la selección de raíces
   locales.test.mjs         Paridad de traducciones y claves del manifiesto
   fixtures/
     ytmusic-home.html      Captura anonimizada de la portada

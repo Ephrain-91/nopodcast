@@ -31,11 +31,15 @@ podcasts and non-music audio on `music.youtube.com`. Plain JS, no framework.
 - `src/debug.js` — UMD, DOM-free logger. Disabled by default; `start()`,
   `count()`, `sample()`, and `summary()` aggregate timings. `summary` mode only
   emits spans over 50 ms; `verbose` emits every span.
+- `src/tree.js` — UMD, DOM-free tree helper. `pickRoots()` keeps only the nodes
+  not contained by another element of the same batch, in O(n * depth) instead of
+  comparing every pair with `contains()`. Tested with plain node objects.
 - `src/content.js` — isolated-world DOM filter. Hides with `.nopodcast-hidden` /
   `data-nopodcast-hidden` (never removes nodes), uses `MutationObserver` +
   `requestAnimationFrame`, prunes empty shelves, and hides chips/guide entries
   only when `page.js` marked them with `data-nopodcast-component`. It is the
   only settings reader and broadcasts `nopodcast:settings` to the MAIN world.
+  Pending nodes are reduced with `Tree.pickRoots()` before processing.
 - `src/page.js` — MAIN-world bridge. Reads `window.ytcfg` / `ytInitialData`,
   passively patches `fetch` for `youtubei/v1/(browse|next|search|guide)`, sends
   `nopodcast:data` string events to `content.js`, and reads component
@@ -74,8 +78,8 @@ podcasts and non-music audio on `music.youtube.com`. Plain JS, no framework.
   manifests. Do not hand-edit manifest versions.
 - **Manifests are split**: base + per-browser. The `MAIN` entry must load
   `classifier.js` before `page.js` and stay `world: "MAIN"`. The isolated entry
-  loads `settings.js` and `debug.js` before `content.js`; the `MAIN` entry
-  loads `debug.js` before `page.js`. `default_locale` must exist under
+  loads `settings.js`, `debug.js`, and `tree.js` before `content.js`; the `MAIN`
+  entry loads `debug.js` before `page.js`. `default_locale` must exist under
   `_locales` and the build must copy that folder. Chrome needs 111+; Firefox
   140+ for `data_collection_permissions`. The Firefox ID is
   `nopodcast@ephrain-91.github.io`; do not change it after publishing.
@@ -107,8 +111,8 @@ podcasts and non-music audio on `music.youtube.com`. Plain JS, no framework.
   add-on, reload the YouTube Music tab (`Ctrl+Shift+R`); content scripts are not
   injected into already-open tabs.
 - **Tests cover the pure modules**: `npm test` exercises the JSON classifiers,
-  `settings.js`, `debug.js`, and locale parity, but does not run `content.js`,
-  `page.js`, the options page, or DOM filtering. Validate with
+  `settings.js`, `debug.js`, `tree.js`, and locale parity, but does not run
+  `content.js`, `page.js`, the options page, or DOM filtering. Validate with
   `tests/fixtures/ytmusic-home.html` (sanitized, ~2 MB) or live YouTube Music.
   The raw capture `youtubeMusicStartpage.html` is gitignored; regenerate the
   fixture with `node scripts/sanitize-fixture.mjs`.

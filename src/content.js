@@ -27,6 +27,9 @@
   var DebugFactory =
     (typeof globalThis !== 'undefined' && globalThis.NoPodcastDebug) ||
     (typeof window !== 'undefined' && window.NoPodcastDebug);
+  var Tree =
+    (typeof globalThis !== 'undefined' && globalThis.NoPodcastTree) ||
+    (typeof window !== 'undefined' && window.NoPodcastTree);
 
   var debug = DebugFactory ? DebugFactory.create({ world: 'content' }) : null;
   var settings = Settings ? Settings.defaultSettings() : null;
@@ -360,16 +363,9 @@
     var endFilter = debugStart('dom', 'filter');
 
     // If a container and one of its children were both added in the same
-    // batch, processing the container already covers the child.
-    var nodes = allNodes.filter(function (node) {
-      return !allNodes.some(function (other) {
-        return (
-          other !== node &&
-          other.nodeType === 1 &&
-          other.contains(node)
-        );
-      });
-    });
+    // batch, processing the container already covers the child. Tree.pickRoots
+    // does this in O(n * depth) instead of comparing every pair with contains().
+    var nodes = Tree ? Tree.pickRoots(allNodes) : allNodes;
 
     if (endFilter) endFilter({ nodes: allNodes.length });
 

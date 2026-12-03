@@ -20,7 +20,7 @@
     {
       "matches": ["https://music.youtube.com/*"],
       "css": ["styles.css"],
-      "js": ["classifier.js", "settings.js", "debug.js", "content.js"],
+      "js": ["classifier.js", "settings.js", "debug.js", "tree.js", "content.js"],
       "run_at": "document_start"
     },
     {

@@ -82,6 +82,7 @@ async function buildBrowser(name, specificManifest) {
     'classifier.js',
     'settings.js',
     'debug.js',
+    'tree.js',
     'content.js',
     'page.js',
     'styles.css',
